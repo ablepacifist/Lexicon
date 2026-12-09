@@ -7,6 +7,7 @@ import Landing from './pages/Landing';
 import { getApiUrls } from './utils/apiUrls';
 import { toSessionUser } from './utils/sessionUser';
 import { SESSION_EXPIRED_EVENT } from './utils/session';
+import { pageTitle } from './utils/pageTitle';
 import './pages/PageStyles.css';
 
 // Every page but the landing page is split into its own chunk. Before this the whole
@@ -107,6 +108,11 @@ function AppRoutes() {
       controller.abort();
     };
   }, [setUser]);
+
+  // The browser tab names the page, not just the site: "Lexicon Video", "PokéWorld Shop".
+  useEffect(() => {
+    document.title = pageTitle(location.pathname);
+  }, [location.pathname]);
 
   // An expired session, reported by authFetch from any page, is handled here, once.
   useEffect(() => {
