@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { getApiUrls } from '../utils/apiUrls';
+import { authFetch } from '../utils/session';
+import { responseError } from '../utils/responseError';
 
 const { lexiconApiUrl, bridgeApiUrl } = getApiUrls();
 
@@ -72,15 +74,14 @@ export const useAvatar = (username) => {
     if (userId != null) formData.append('userId', String(userId));
     formData.append('avatar', file);
 
-    const res = await fetch(`${PROXY_BASE}/upload`, {
+    const res = await authFetch(`${PROXY_BASE}/upload`, {
       method: 'POST',
-      credentials: 'include',
       body: formData,
     });
 
     if (!res.ok) {
-      const text = await res.text().catch(() => 'Upload failed');
-      throw new Error(text);
+      // A 4xx reason ("File too large") is for the user; a 5xx body is internal detail.
+      throw new Error(await responseError(res, "Couldn't upload that photo. Try again in a minute."));
     }
 
     const data = await res.json();
@@ -92,18 +93,20 @@ export const useAvatar = (username) => {
 
   /**
    * Remove the user's custom avatar. Routed through the Lexicon proxy → bridge.
+   * Throws with a readable reason when it was not removed; it used to return quietly,
+   * so the page said "removed" while the photo stayed.
    */
   const removeAvatar = async (userId) => {
-    const res = await fetch(`${PROXY_BASE}/remove`, {
+    const res = await authFetch(`${PROXY_BASE}/remove`, {
       method: 'POST',
-      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, userId }),
     });
 
-    if (res.ok) {
-      setAvatarUrl(DEFAULT_AVATAR);
+    if (!res.ok) {
+      throw new Error(await responseError(res, "Couldn't remove your photo. Try again in a minute."));
     }
+    setAvatarUrl(DEFAULT_AVATAR);
   };
 
   return { avatarUrl, loading, error, uploadAvatar, removeAvatar, refetch: fetchAvatar };

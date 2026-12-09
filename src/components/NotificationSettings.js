@@ -1,66 +1,112 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { subscribeToPush, unsubscribeFromPush } from '../utils/pushNotifications';
 
 const CATEGORIES = [
-  { key: 'enableMessage', label: 'Text messages', icon: '💬' },
-  { key: 'enableVoiceJoin', label: 'Voice joins', icon: '🔊' },
-  { key: 'enableMention', label: 'Mentions of me', icon: '@' },
-  { key: 'enableMusic', label: 'Now playing (music)', icon: '🎵' },
+  { key: 'enableMessage', label: 'Text messages' },
+  { key: 'enableVoiceJoin', label: 'Voice joins' },
+  { key: 'enableMention', label: 'Mentions of me' },
+  { key: 'enableMusic', label: 'Now playing (music)' },
 ];
 
+const SAVE_FAILED = "Couldn't save that setting. Check your connection and try again.";
+const PUSH_REFUSED = "This browser didn't allow notifications for this site, so push is still off.";
+
+function Switch({ label, on, onToggle, disabled }) {
+  return (
+    <div className="notif-setting-row">
+      <span className="notif-setting-label">{label}</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={!!on}
+        aria-label={label}
+        className={`notif-switch ${on ? 'on' : ''}`}
+        onClick={onToggle}
+        disabled={disabled}
+      >
+        <span className="notif-switch-knob" />
+      </button>
+    </div>
+  );
+}
+
 /**
- * Per-user notification preference toggles. Category toggles just persist via
- * updatePrefs; the "Browser/OS push" toggle also (un)registers the Web Push
- * subscription using the existing pushNotifications helper.
+ * Per-user notification switches. updatePrefs (from useNotifications) resolves false when
+ * the server did not keep a change and has already put the old value back; this says so.
+ * The push switch also registers or drops this browser's Web Push subscription.
  */
-function NotificationSettings({ userId, prefs, updatePrefs }) {
-  const toggle = (key) => updatePrefs({ ...prefs, [key]: !prefs[key] });
+function NotificationSettings({ userId, prefs, prefsStatus = 'ready', updatePrefs, reloadPrefs }) {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const save = async (next) => {
+    setError('');
+    const saved = await updatePrefs(next);
+    if (!saved) setError(SAVE_FAILED);
+    return saved;
+  };
 
   const togglePush = async () => {
-    const next = !prefs.enablePush;
-    updatePrefs({ ...prefs, enablePush: next });
+    const turningOn = !prefs.enablePush;
+    setBusy(true);
     try {
-      if (next) {
-        await subscribeToPush(userId);
-      } else {
-        await unsubscribeFromPush();
+      if (turningOn) {
+        // Ask the browser first: a "push on" setting with no subscription sends nothing.
+        let subscription = null;
+        try {
+          subscription = await subscribeToPush(userId);
+        } catch (_) {
+          subscription = null;
+        }
+        if (!subscription) {
+          setError(PUSH_REFUSED);
+          return;
+        }
+        await save({ ...prefs, enablePush: true });
+      } else if (await save({ ...prefs, enablePush: false })) {
+        await unsubscribeFromPush().catch(() => {});
       }
-    } catch (_) {
-      // Permission denied or unsupported — the pref still reflects intent.
+    } finally {
+      setBusy(false);
     }
   };
+
+  // Until this user's settings arrive, the switches would show defaults as if they were theirs.
+  if (prefsStatus !== 'ready') {
+    return (
+      <div className="notif-settings">
+        <div className="notif-settings-title">Notify me about</div>
+        {prefsStatus === 'loading' ? (
+          <div className="notif-settings-hint" aria-busy="true">Loading your settings…</div>
+        ) : (
+          <>
+            <div className="notif-settings-error" role="alert">Couldn't load your notification settings.</div>
+            {reloadPrefs && (
+              <button type="button" className="notif-settings-retry" onClick={reloadPrefs}>Try again</button>
+            )}
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="notif-settings">
       <div className="notif-settings-title">Notify me about</div>
       {CATEGORIES.map((c) => (
-        <label key={c.key} className="notif-setting-row">
-          <span className="notif-setting-label"><span className="notif-setting-icon">{c.icon}</span>{c.label}</span>
-          <button
-            type="button"
-            className={`notif-switch ${prefs[c.key] ? 'on' : ''}`}
-            onClick={() => toggle(c.key)}
-            aria-pressed={!!prefs[c.key]}
-          >
-            <span className="notif-switch-knob" />
-          </button>
-        </label>
+        <Switch
+          key={c.key}
+          label={c.label}
+          on={prefs[c.key]}
+          onToggle={() => save({ ...prefs, [c.key]: !prefs[c.key] })}
+        />
       ))}
 
       <div className="notif-settings-divider" />
 
-      <label className="notif-setting-row">
-        <span className="notif-setting-label"><span className="notif-setting-icon">🔔</span>Browser / OS push</span>
-        <button
-          type="button"
-          className={`notif-switch ${prefs.enablePush ? 'on' : ''}`}
-          onClick={togglePush}
-          aria-pressed={!!prefs.enablePush}
-        >
-          <span className="notif-switch-knob" />
-        </button>
-      </label>
+      <Switch label="Browser / OS push" on={prefs.enablePush} onToggle={togglePush} disabled={busy} />
       <div className="notif-settings-hint">Push lets you get notified even when this tab is closed.</div>
+      {error && <div className="notif-settings-error" role="alert">{error}</div>}
     </div>
   );
 }

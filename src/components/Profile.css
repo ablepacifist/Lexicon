@@ -1,354 +1,111 @@
-/* ===== Profile Page ===== */
-.profile-page {
-  min-height: 100vh;
+/* Profile: the site's dark palette and shared tokens (PageStyles.css), laid out as
+   sections the way Admin and Playlists are. */
+.profile {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 6rem 1.25rem 3rem;
+  color: #d8d8e2;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 5vh 4%;
-  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
-  box-sizing: border-box;
-  background-size: cover;
-  background-position: center;
+  flex-direction: column;
+  gap: 1.5rem;
 }
 
-/* ── Card ── */
-.profile-card {
-  background: rgba(10, 10, 18, 0.93);
-  border: 1px solid rgba(155, 89, 182, 0.2);
-  border-radius: 1.25rem;
-  box-shadow: 0 0 3.5rem rgba(0, 0, 0, 0.85);
-  width: min(92%, 38rem);
-  overflow: hidden;
-}
+.profile-muted { color: #a0a0b0; margin: 0; }
+.profile-small { font-size: 0.85rem; }
 
-/* ── Top bar ── */
-.profile-topbar {
+/* Header: photo, name, photo actions */
+.profile-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  padding: 3.5% 5%;
-  border-bottom: 1px solid rgba(155, 89, 182, 0.15);
+  gap: 1.25rem 1.5rem;
 }
-
-.profile-topbar-title {
-  color: #9b59b6;
-  font-weight: 700;
-  font-size: clamp(0.75rem, 2.5vw, 1rem);
-  letter-spacing: 0.08em;
-}
-
-.back-btn {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 0.5rem;
-  color: #aaa;
-  font-size: clamp(0.78rem, 2.5vw, 0.9rem);
-  font-weight: 600;
-  padding: 1.8% 4.5%;
-  cursor: pointer;
-  transition: color 0.2s, background 0.2s;
-}
-
-.back-btn:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.1);
-}
-
-/* spacer keeps title centred */
-.profile-topbar-spacer {
-  width: 4.5rem;
-}
-
-/* ── Body ── */
-.profile-body {
-  padding: 5% 6% 6%;
-}
-
-/* ── Avatar ── */
-.profile-avatar-section {
-  text-align: center;
-  margin-bottom: 6%;
-}
-
-.profile-avatar-wrapper {
-  position: relative;
-  display: inline-block;
-  cursor: pointer;
-}
-
-.profile-avatar-img {
-  width: min(22vw, 6.5rem);
-  height: min(22vw, 6.5rem);
-  border-radius: 50%;
-  object-fit: cover;
-  border: 3px solid #9b59b6;
-  box-shadow: 0 0 2rem rgba(155, 89, 182, 0.35);
-  transition: opacity 0.2s;
-  display: block;
-}
-
-.profile-avatar-img.dimmed {
-  opacity: 0.65;
-}
-
-.profile-avatar-overlay {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.5);
-  color: #fff;
-  font-size: clamp(0.65rem, 2vw, 0.8rem);
-  font-weight: 600;
-}
-
-.profile-username {
-  color: #fff;
-  font-size: clamp(1.1rem, 4vw, 1.5rem);
-  font-weight: 700;
-  margin: 3% 0 1%;
-}
-
-.profile-displayname {
-  color: #888;
-  font-size: clamp(0.78rem, 2.5vw, 0.9rem);
+.profile-header__text { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; flex: 1 1 16rem; }
+.profile-header__text h1 {
   margin: 0;
+  color: #f0f0f5;
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
+.profile-header__actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.35rem; }
 
-.avatar-actions {
-  margin-top: 3%;
-  display: flex;
-  justify-content: center;
-  gap: 3%;
-  flex-wrap: wrap;
-}
-
-.avatar-upload-btn {
-  padding: 2% 6%;
-  font-size: clamp(0.72rem, 2vw, 0.85rem);
-  border-radius: 0.4rem;
-  border: none;
-  cursor: pointer;
-  font-weight: 600;
-  background: #9b59b6;
-  color: #fff;
-  transition: opacity 0.2s;
-}
-
-.avatar-upload-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.avatar-remove-btn {
-  padding: 2% 6%;
-  font-size: clamp(0.72rem, 2vw, 0.85rem);
-  border-radius: 0.4rem;
-  border: 1px solid rgba(155, 89, 182, 0.35);
-  cursor: pointer;
-  font-weight: 600;
-  background: transparent;
-  color: #aaa;
-  transition: color 0.2s;
-}
-
-.avatar-remove-btn:hover {
-  color: #ccc;
-}
-
-.avatar-msg {
-  margin-top: 2%;
-  font-size: clamp(0.72rem, 2vw, 0.82rem);
-}
-
-.avatar-msg.error   { color: #e74c3c; }
-.avatar-msg.success { color: #2ecc71; }
-
-/* ── Game Stats ── */
-.game-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(42%, 1fr));
-  gap: 4%;
-  margin-bottom: 5%;
-}
-
-.game-stat-card {
-  border-radius: 0.875rem;
-  padding: 7% 4%;
-  text-align: center;
-}
-
-.game-stat-card.alchemy {
-  background: rgba(155, 89, 182, 0.08);
-  border: 1px solid rgba(155, 89, 182, 0.25);
-}
-
-.game-stat-card.pokemon {
-  background: rgba(234, 179, 8, 0.08);
-  border: 1px solid rgba(234, 179, 8, 0.25);
-}
-
-.game-stat-icon {
-  font-size: clamp(1.4rem, 5vw, 1.9rem);
-  margin-bottom: 5%;
-  display: block;
-}
-
-.game-stat-label {
-  font-size: clamp(0.58rem, 1.8vw, 0.72rem);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  margin-bottom: 4%;
-  display: block;
-}
-
-.game-stat-card.alchemy .game-stat-label { color: #9b59b6; }
-.game-stat-card.pokemon .game-stat-label { color: #facc15; }
-
-.game-stat-level {
-  color: #fff;
-  font-size: clamp(1.4rem, 5vw, 1.9rem);
-  font-weight: 800;
-  line-height: 1;
-  display: block;
-}
-
-/* ── Account Info ── */
-.account-info {
-  border-radius: 0.875rem;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  overflow: hidden;
-  margin-bottom: 5%;
-}
-
-.info-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  padding: 3.5% 5%;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  gap: 4%;
-  flex-wrap: wrap;
-}
-
-.info-row:last-child {
-  border-bottom: none;
-}
-
-.info-label {
-  color: #888;
-  font-size: clamp(0.78rem, 2.5vw, 0.9rem);
-  font-weight: 500;
-  white-space: nowrap;
+.profile-avatar {
+  position: relative;
+  width: 112px;
+  height: 112px;
   flex-shrink: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid #6366f1;
+  background: #14141c;
+  overflow: hidden;
+  cursor: pointer;
 }
-
-.info-value {
-  color: #e0e0e8;
-  font-size: clamp(0.78rem, 2.5vw, 0.9rem);
-  font-weight: 500;
-  text-align: right;
-  word-break: break-all;
+.profile-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.profile-avatar__hint {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 0.3rem 0;
+  background: rgba(10, 10, 15, 0.75);
+  color: #f0f0f5;
+  font-size: 0.8rem;
+  opacity: 0;
+  transition: opacity 0.15s;
 }
+.profile-avatar:hover .profile-avatar__hint,
+.profile-avatar:focus-visible .profile-avatar__hint { opacity: 1; }
+.profile-avatar:focus-visible { outline: 3px solid #c7d2fe; outline-offset: 3px; }
+.profile-avatar:disabled { cursor: wait; opacity: 0.7; }
 
-/* ── Level Up ── */
-.levelup-section {
-  border-radius: 0.875rem;
-  background: rgba(155, 89, 182, 0.08);
-  border: 1px solid rgba(155, 89, 182, 0.25);
-  padding: 5%;
-  margin-bottom: 5%;
+/* Sections */
+.profile-section {
+  padding: 1.25rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
+.profile-section h2 { margin: 0 0 1rem; font-size: 1.15rem; color: #f0f0f5; }
+.profile-signout { display: flex; justify-content: flex-end; background: none; border: none; padding: 0; }
 
-.levelup-title {
-  color: #9b59b6;
-  margin: 0 0 4%;
-  font-size: clamp(0.85rem, 3vw, 1rem);
-  font-weight: 700;
-}
+/* App cards */
+.profile-cards { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+@media (min-width: 720px) { .profile-cards { grid-template-columns: repeat(3, 1fr); } }
 
-.levelup-row {
+.profile-card {
   display: flex;
-  gap: 3%;
-  align-items: center;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 12px;
+  background: rgba(14, 14, 20, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
+.profile-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+.profile-card__head h3 { margin: 0; font-size: 1.05rem; color: #f0f0f5; }
+.profile-card__link { color: #a5b4fc; font-size: 0.9rem; text-decoration: none; white-space: nowrap; }
+.profile-card__link:hover { text-decoration: underline; }
+.profile-card__link:focus-visible { outline: 3px solid #c7d2fe; outline-offset: 2px; border-radius: 4px; }
+.profile-card__error { display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; }
+.profile-card__error p { margin: 0; color: #fca5a5; }
 
-.levelup-input {
-  flex: 1 1 55%;
-  padding: 3% 4%;
-  font-size: clamp(0.82rem, 2.5vw, 0.95rem);
-  border-radius: 0.5rem;
-  border: 1px solid rgba(155, 89, 182, 0.35);
-  background: rgba(0, 0, 0, 0.4);
-  color: #fff;
-  min-width: 0;
-}
+.profile-level { margin: 0; font-size: 1.6rem; font-weight: 700; color: #f0f0f5; letter-spacing: -0.02em; }
 
-.levelup-btn {
-  flex: 0 0 auto;
-  padding: 3% 5%;
-  font-size: clamp(0.82rem, 2.5vw, 0.95rem);
-  border-radius: 0.5rem;
-  border: none;
-  cursor: pointer;
-  font-weight: 700;
-  background: #9b59b6;
-  color: #fff;
-  transition: background 0.2s, transform 0.2s;
-  white-space: nowrap;
-}
+.profile-xp { display: flex; flex-direction: column; gap: 0.35rem; }
+.profile-xp__bar { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.profile-xp__bar span { display: block; height: 100%; background: #6366f1; border-radius: inherit; }
 
-.levelup-btn:hover {
-  background: #a66cc4;
-  transform: translateY(-0.1rem);
-}
+/* Label / value pairs, used by the cards and the account section */
+.profile-stats { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.75rem 1rem; }
+.profile-stats div { min-width: 0; }
+.profile-stats dt { color: #a0a0b0; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.profile-stats dd { margin: 0.15rem 0 0; color: #f0f0f5; overflow-wrap: anywhere; }
 
-.levelup-msg {
-  margin-top: 3%;
-  margin-bottom: 0;
-  font-size: clamp(0.75rem, 2.2vw, 0.85rem);
-}
+/* Notification switches sit in a section here, not a dropdown */
+.profile .notif-settings { padding: 0; }
+.profile .notif-setting-label { font-size: 0.95rem; }
+.profile .notif-settings-hint { color: #a0a0b0; font-size: 0.82rem; }
 
-.levelup-msg.success { color: #2ecc71; }
-.levelup-msg.error   { color: #e74c3c; }
-
-/* ── Logout ── */
-.logout-btn {
-  width: 100%;
-  padding: 3.5%;
-  font-size: clamp(0.9rem, 3vw, 1rem);
-  border-radius: 0.65rem;
-  border: none;
-  cursor: pointer;
-  font-weight: 700;
-  background: #e74c3c;
-  color: #fff;
-  transition: background 0.2s, transform 0.2s;
-}
-
-.logout-btn:hover {
-  background: #c0392b;
-  transform: translateY(-0.1rem);
-}
-
-/* ── Loading ── */
-.profile-loading {
-  text-align: center;
-  color: #888;
-  padding: 10% 0;
-  font-size: 0.95rem;
-}
-
-/* ── Notification settings section ── */
-.profile-notif-section {
-  border-radius: 0.875rem;
-  background: rgba(139, 92, 246, 0.08);
-  border: 1px solid rgba(139, 92, 246, 0.25);
-  padding: 5%;
-  margin-bottom: 5%;
+@media (prefers-reduced-motion: reduce) {
+  .profile-avatar__hint { transition: none; }
 }

@@ -5,8 +5,11 @@ import { useAvatar } from '../hooks/useAvatar';
 import Navbar from '../components/Navbar';
 import ItemModal from '../components/ItemModal';
 import ConfirmDialog from '../components/ConfirmDialog';
+import Dialog from '../components/Dialog';
 import { Toast, useToast } from '../components/Toast';
 import { alchemyFetch, alchemyError } from '../utils/alchemyApi';
+import { getApiUrls } from '../utils/apiUrls';
+import { errorMessage } from '../utils/responseError';
 import background from '../assets/images/dashboard_background.webp';
 import brewIcon from '../assets/images/brew.webp';
 import forageIcon from '../assets/images/forage.webp';
@@ -35,6 +38,60 @@ const AlchemyDashboard = () => {
   const [animationType, setAnimationType] = useState(null);
   const [consumeAnimationType, setConsumeAnimationType] = useState(null);
   const { toast, show: showToast, dismiss: dismissToast } = useToast();
+
+  const [level, setLevel] = useState(null);
+  const [levelUpOpen, setLevelUpOpen] = useState(false);
+  const [secretPassword, setSecretPassword] = useState('');
+  const [levelUpError, setLevelUpError] = useState('');
+  const [levelingUp, setLevelingUp] = useState(false);
+
+  // The level is shown in the header; it is not worth an error of its own if it fails.
+  useEffect(() => {
+    if (playerId === undefined || playerId === null) return undefined;
+    let alive = true;
+    const { alchemyApiUrl } = getApiUrls();
+    fetch(`${alchemyApiUrl}/api/player/${playerId}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { if (alive && data && Number.isFinite(data.level)) setLevel(data.level); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [playerId]);
+
+  const closeLevelUp = () => {
+    setLevelUpOpen(false);
+    setSecretPassword('');
+    setLevelUpError('');
+  };
+
+  // Moved here from the profile page: it is an Alchemy action, gated by Alex's password.
+  const handleLevelUp = async (e) => {
+    e.preventDefault();
+    if (!secretPassword) {
+      setLevelUpError('Enter the password Alex gave you.');
+      return;
+    }
+    setLevelingUp(true);
+    setLevelUpError('');
+    try {
+      const response = await alchemyFetch('/api/player/levelup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId, secretPassword }),
+      });
+      if (!response.ok) {
+        setLevelUpError(await alchemyError(response, "Couldn't level up. Check the password and try again."));
+        return;
+      }
+      const updated = await response.json();
+      if (Number.isFinite(updated?.level)) setLevel(updated.level);
+      closeLevelUp();
+      showToast(Number.isFinite(updated?.level) ? `You're now level ${updated.level}.` : 'Leveled up.');
+    } catch (err) {
+      setLevelUpError(errorMessage(err, "Couldn't reach the Alchemy server."));
+    } finally {
+      setLevelingUp(false);
+    }
+  };
 
   const fetchInventory = useCallback(async () => {
     if (playerId === undefined || playerId === null) return;
@@ -186,7 +243,10 @@ const AlchemyDashboard = () => {
             {avatarUrl && <img src={avatarUrl} alt="" />}
             <div>
               <h1>Alchemy</h1>
-              <p>Welcome, {user?.username || 'traveller'}.</p>
+              <p>
+                Welcome, {user?.username || 'traveller'}.
+                {level !== null && <> Level {level}.</>}
+              </p>
             </div>
           </header>
 
@@ -242,6 +302,9 @@ const AlchemyDashboard = () => {
 
           <div className="alchemy-footer">
             <Link className="lx-btn lx-btn--secondary" to="/knowledge">Knowledge book</Link>
+            <button type="button" className="lx-btn lx-btn--secondary" onClick={() => setLevelUpOpen(true)} disabled={!playerId}>
+              Level up
+            </button>
             <button type="button" className="lx-btn lx-btn--secondary" onClick={fetchInventory} disabled={loading}>
               Refresh
             </button>
@@ -278,6 +341,34 @@ const AlchemyDashboard = () => {
             onConfirm={handleForage}
             onCancel={() => setConfirmForage(false)}
           />
+        )}
+        {levelUpOpen && (
+          <Dialog
+            title="Level up"
+            onClose={closeLevelUp}
+            size="sm"
+            actions={(
+              <>
+                <button type="button" className="lx-btn lx-btn--secondary" onClick={closeLevelUp}>Cancel</button>
+                <button type="submit" form="alchemy-levelup" className="lx-btn lx-btn--primary" disabled={levelingUp}>
+                  {levelingUp ? 'Leveling up…' : 'Level up'}
+                </button>
+              </>
+            )}
+          >
+            <form id="alchemy-levelup" onSubmit={handleLevelUp} className="lx-field">
+              <label htmlFor="alchemy-levelup-password">Password from Alex</label>
+              <input
+                id="alchemy-levelup-password"
+                type="password"
+                autoComplete="off"
+                data-autofocus
+                value={secretPassword}
+                onChange={(e) => setSecretPassword(e.target.value)}
+              />
+            </form>
+            {levelUpError && <p className="lx-alert lx-alert--error" role="alert">{levelUpError}</p>}
+          </Dialog>
         )}
         <Toast toast={toast} onDismiss={dismissToast} />
       </main>

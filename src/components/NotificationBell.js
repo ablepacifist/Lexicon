@@ -9,7 +9,9 @@ import './NotificationBell.css';
  * useNotifications hook in Navbar and passed in as props, so multiple bells
  * (desktop + mobile) can share one SSE connection.
  */
-function NotificationBell({ userId, notifications, unreadCount, prefs, markAllRead, updatePrefs }) {
+function NotificationBell({
+  userId, notifications, unreadCount, prefs, prefsStatus, markAllRead, updatePrefs, reloadPrefs,
+}) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -63,7 +65,13 @@ function NotificationBell({ userId, notifications, unreadCount, prefs, markAllRe
           </div>
 
           {showSettings ? (
-            <NotificationSettings userId={userId} prefs={prefs} updatePrefs={updatePrefs} />
+            <NotificationSettings
+              userId={userId}
+              prefs={prefs}
+              prefsStatus={prefsStatus}
+              updatePrefs={updatePrefs}
+              reloadPrefs={reloadPrefs}
+            />
           ) : (
             <div className="notif-list">
               {notifications.length === 0 ? (
