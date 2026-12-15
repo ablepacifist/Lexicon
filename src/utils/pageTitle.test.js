@@ -28,6 +28,10 @@ describe('pageTitle', () => {
     expect(pageTitle('/events/5/polls/2')).toBe('Event Poll');
   });
 
+  it('names the page of one recording', () => {
+    expect(pageTitle('/recordings/4')).toBe('Session Notes');
+  });
+
   it('marks the personal pages as the site owner\'s', () => {
     expect(pageTitle('/career')).toBe('Career — Alex Dyakin');
     expect(pageTitle('/recipes/')).toBe('Recipes — Alex Dyakin');

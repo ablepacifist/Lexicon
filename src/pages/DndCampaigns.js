@@ -1,7 +1,9 @@
 import React, { useContext } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
+import RecordingList from '../components/RecordingList';
 import { UserContext } from '../context/UserContext';
+import { DND_SESSION } from '../utils/recordingApi';
 import mapImg from '../assets/images/extra_photos/map_of_dnd.webp';
 import dndCake from '../assets/images/extra_photos/dnd_cake.webp';
 import renfest from '../assets/images/extra_photos/ren_fest.webp';
@@ -47,6 +49,21 @@ const DndCampaigns = () => {
                 </div>
               </Link>
             </div>
+          </div>
+        </section>
+      )}
+
+      {/* Session notes — authenticated users only */}
+      {user && (
+        <section className="page-section">
+          <div className="page-container">
+            <h2 className="page-section-title">Session Notes</h2>
+            <div className="page-section-divider"></div>
+            <RecordingList
+              type={DND_SESSION}
+              emptyText="No session notes yet."
+              howToRecord={'Say "hey jarvis, start the session" to record a game and "hey jarvis, end the session" when it is over.'}
+            />
           </div>
         </section>
       )}

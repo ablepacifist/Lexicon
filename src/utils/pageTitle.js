@@ -19,6 +19,7 @@ const TITLES = [
   ['/blog', personal('Blog')],
   ['/projects', personal('Projects')],
   ['/dnd', personal('D&D Campaigns')],
+  ['/recordings/:recordingId', 'Session Notes'],
   ['/events', 'Events'],
   ['/events/:eventId', 'Event Vote'],
   ['/events/:eventId/polls/:pollId', 'Event Poll'],

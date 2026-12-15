@@ -35,6 +35,7 @@ const Recipes = lazy(() => import('./pages/Recipes'));
 const Blog = lazy(() => import('./pages/Blog'));
 const Projects = lazy(() => import('./pages/Projects'));
 const DndCampaigns = lazy(() => import('./pages/DndCampaigns'));
+const RecordingDetail = lazy(() => import('./pages/RecordingDetail'));
 const HoldfastManager = lazy(() => import('./pages/HoldfastManager'));
 const PokemonMap = lazy(() => import('./pages/PokemonMap'));
 const Pokedex = lazy(() => import('./pages/Pokedex'));
@@ -167,6 +168,7 @@ function AppRoutes() {
         <Route path="/profile" element={priv(<Profile />)} />
         <Route path="/admin/users" element={priv(<AdminUsers />)} />
         <Route path="/events" element={priv(<Events />)} />
+        <Route path="/recordings/:recordingId" element={priv(<RecordingDetail />)} />
 
         {/* PokéWorld */}
         <Route path="/pokemon" element={poke(<PokemonMap />)} />
