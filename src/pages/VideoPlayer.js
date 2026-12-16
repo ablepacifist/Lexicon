@@ -23,7 +23,6 @@ function VideoPlayer() {
     const [currentVideo, setCurrentVideo] = useState(null);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [filterType, setFilterType] = useState('all'); // all, personal, public
-    const [isFullscreen, setIsFullscreen] = useState(false);
     const [error, setError] = useState('');
     // True until the first library fetch settles, so an empty list is not shown while loading.
     const [loading, setLoading] = useState(true);
@@ -39,7 +38,6 @@ function VideoPlayer() {
     const [searchQuery, setSearchQuery] = useState('');
     const [copiedVideoId, setCopiedVideoId] = useState(null);
     const videoRef = useRef(null);
-    const containerRef = useRef(null);
     const navigate = useNavigate();
 
     const { lexiconApiUrl } = getApiUrls();
@@ -300,23 +298,25 @@ function VideoPlayer() {
         return `${lexiconApiUrl}/api/media/stream/${video.id}`;
     };
 
-    const toggleFullscreen = () => {
-        if (!document.fullscreenElement) {
-            containerRef.current?.requestFullscreen();
-            setIsFullscreen(true);
-        } else {
-            document.exitFullscreen();
-            setIsFullscreen(false);
+    // The video itself goes fullscreen, so the picture and the browser's own controls fill the screen.
+    const openFullscreen = async () => {
+        const el = videoRef.current;
+        if (!el) return;
+        try {
+            if (el.requestFullscreen) await el.requestFullscreen();
+            else el.webkitEnterFullscreen(); // iPhone
+        } catch (err) {
+            devLog('fullscreen failed:', err);
+            setError("Couldn't open fullscreen.");
         }
     };
 
-    useEffect(() => {
-        const handleFullscreenChange = () => {
-            setIsFullscreen(!!document.fullscreenElement);
-        };
-        document.addEventListener('fullscreenchange', handleFullscreenChange);
-        return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
-    }, []);
+    // Browsers without the video's codec (often x265) still play the sound, without an error.
+    const warnIfNoPicture = (e) => {
+        if (e.target.videoWidth === 0) {
+            setError("This browser can play this video's sound but not its picture.");
+        }
+    };
 
     const formatFileSize = (bytes) => {
         if (!bytes) return 'N/A';
@@ -340,7 +340,8 @@ function VideoPlayer() {
                 ref={videoRef}
                 controls
                 style={{ display: currentVideo ? 'block' : 'none' }}
-                className={isFullscreen ? 'fullscreen-video' : 'video-player'}
+                className="video-player"
+                onPlaying={warnIfNoPicture}
                 onEnded={handleVideoEnded}
                 onError={(e) => {
                     const el = e.target;
@@ -356,7 +357,7 @@ function VideoPlayer() {
 
             <div className="media-player-layout">
                 {/* Video Player Section */}
-                <div className="player-section" ref={containerRef}>
+                <div className="player-section">
                     {currentVideo ? (
                         <div className="video-player-wrapper">
                             <div className="video-controls">
@@ -402,8 +403,8 @@ function VideoPlayer() {
                                             </label>
                                         </>
                                     )}
-                                    <button onClick={toggleFullscreen} className="fullscreen-button">
-                                        {isFullscreen ? '⊗ Exit Fullscreen' : '⛶ Fullscreen'}
+                                    <button onClick={openFullscreen} className="fullscreen-button">
+                                        ⛶ Fullscreen
                                     </button>
                                 </div>
                             </div>
