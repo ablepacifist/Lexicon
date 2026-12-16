@@ -1,12 +1,18 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import NotificationSettings from './NotificationSettings';
-import { subscribeToPush } from '../utils/pushNotifications';
+import { refreshPushSubscription, subscribeToPush, unsubscribeFromPush } from '../utils/pushNotifications';
 
 jest.mock('../utils/pushNotifications', () => ({
   subscribeToPush: jest.fn(),
-  unsubscribeFromPush: jest.fn(() => Promise.resolve()),
+  unsubscribeFromPush: jest.fn(),
+  refreshPushSubscription: jest.fn(),
 }));
+
+beforeEach(() => { // mocks are reset before every test
+  unsubscribeFromPush.mockResolvedValue();
+  refreshPushSubscription.mockResolvedValue(false);
+});
 
 const prefs = { enableMessage: true, enableVoiceJoin: true, enableMention: true, enableMusic: false, enablePush: false };
 
@@ -28,6 +34,43 @@ test('push stays off, and says why, when the browser refuses', async () => {
   fireEvent.click(screen.getByRole('switch', { name: 'Browser / OS push' }));
 
   expect(await screen.findByRole('alert')).toHaveTextContent("didn't allow notifications");
+  expect(updatePrefs).not.toHaveBeenCalled();
+});
+
+test('push is off in a browser that never subscribed, even though the setting is on', async () => {
+  subscribeToPush.mockResolvedValueOnce({});
+  const updatePrefs = jest.fn(() => Promise.resolve(true));
+  render(<NotificationSettings userId={7} prefs={{ ...prefs, enablePush: true }} updatePrefs={updatePrefs} />);
+  const pushSwitch = screen.getByRole('switch', { name: 'Browser / OS push' });
+  await waitFor(() => expect(refreshPushSubscription).toHaveBeenCalledWith(7));
+  expect(pushSwitch).not.toBeChecked();
+
+  fireEvent.click(pushSwitch);
+  await waitFor(() => expect(pushSwitch).toBeChecked());
+  expect(subscribeToPush).toHaveBeenCalledWith(7);
+});
+
+test('a subscribed browser shows push as on and can turn it off', async () => {
+  refreshPushSubscription.mockResolvedValueOnce(true);
+  const updatePrefs = jest.fn(() => Promise.resolve(true));
+  render(<NotificationSettings userId={7} prefs={{ ...prefs, enablePush: true }} updatePrefs={updatePrefs} />);
+  const pushSwitch = screen.getByRole('switch', { name: 'Browser / OS push' });
+  await waitFor(() => expect(pushSwitch).toBeChecked());
+
+  fireEvent.click(pushSwitch);
+  await waitFor(() => expect(unsubscribeFromPush).toHaveBeenCalled());
+  expect(updatePrefs).toHaveBeenCalledWith({ ...prefs, enablePush: false });
+  expect(pushSwitch).not.toBeChecked();
+});
+
+test('push stays off when the server did not keep the subscription', async () => {
+  subscribeToPush.mockRejectedValueOnce(new Error('500'));
+  const updatePrefs = jest.fn(() => Promise.resolve(true));
+  render(<NotificationSettings userId={7} prefs={prefs} updatePrefs={updatePrefs} />);
+
+  fireEvent.click(screen.getByRole('switch', { name: 'Browser / OS push' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save that setting");
   expect(updatePrefs).not.toHaveBeenCalled();
 });
 

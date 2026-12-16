@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { subscribeToPush, unsubscribeFromPush } from '../utils/pushNotifications';
+import React, { useEffect, useState } from 'react';
+import { refreshPushSubscription, subscribeToPush, unsubscribeFromPush } from '../utils/pushNotifications';
 
 const CATEGORIES = [
   { key: 'enableMessage', label: 'Text messages' },
@@ -33,11 +33,25 @@ function Switch({ label, on, onToggle, disabled }) {
 /**
  * Per-user notification switches. updatePrefs (from useNotifications) resolves false when
  * the server did not keep a change and has already put the old value back; this says so.
- * The push switch also registers or drops this browser's Web Push subscription.
+ * The push switch also registers or drops this browser's Web Push subscription, and is only on
+ * when this browser really has one: the saved setting is per player and on by default.
  */
 function NotificationSettings({ userId, prefs, prefsStatus = 'ready', updatePrefs, reloadPrefs }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [subscribed, setSubscribed] = useState(false);
+
+  const pushWanted = prefsStatus === 'ready' && prefs.enablePush;
+  useEffect(() => {
+    if (!pushWanted || !userId) return undefined;
+    let current = true;
+    refreshPushSubscription(userId)
+      .then((isSubscribed) => { if (current) setSubscribed(isSubscribed); })
+      .catch(() => { if (current) setSubscribed(false); });
+    return () => { current = false; };
+  }, [pushWanted, userId]);
+
+  const pushOn = pushWanted && subscribed;
 
   const save = async (next) => {
     setError('');
@@ -47,7 +61,7 @@ function NotificationSettings({ userId, prefs, prefsStatus = 'ready', updatePref
   };
 
   const togglePush = async () => {
-    const turningOn = !prefs.enablePush;
+    const turningOn = !pushOn;
     setBusy(true);
     try {
       if (turningOn) {
@@ -56,14 +70,16 @@ function NotificationSettings({ userId, prefs, prefsStatus = 'ready', updatePref
         try {
           subscription = await subscribeToPush(userId);
         } catch (_) {
-          subscription = null;
+          setError(SAVE_FAILED);
+          return;
         }
         if (!subscription) {
           setError(PUSH_REFUSED);
           return;
         }
-        await save({ ...prefs, enablePush: true });
+        if (prefs.enablePush || await save({ ...prefs, enablePush: true })) setSubscribed(true);
       } else if (await save({ ...prefs, enablePush: false })) {
+        setSubscribed(false);
         await unsubscribeFromPush().catch(() => {});
       }
     } finally {
@@ -104,7 +120,7 @@ function NotificationSettings({ userId, prefs, prefsStatus = 'ready', updatePref
 
       <div className="notif-settings-divider" />
 
-      <Switch label="Browser / OS push" on={prefs.enablePush} onToggle={togglePush} disabled={busy} />
+      <Switch label="Browser / OS push" on={pushOn} onToggle={togglePush} disabled={busy} />
       <div className="notif-settings-hint">Push lets you get notified even when this tab is closed.</div>
       {error && <div className="notif-settings-error" role="alert">{error}</div>}
     </div>

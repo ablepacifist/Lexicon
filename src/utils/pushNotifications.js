@@ -29,9 +29,26 @@ export function getPushPermission() {
     return Notification.permission;
 }
 
+async function saveSubscription(userId, subscription) {
+    const subJson = subscription.toJSON();
+    const resp = await fetch(`${lexiconApiUrl}/api/push/subscribe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+            userId: userId,
+            endpoint: subJson.endpoint,
+            keys: subJson.keys,
+            userAgent: navigator.userAgent
+        })
+    });
+    if (!resp.ok) throw new Error(`Push subscription not saved (${resp.status})`);
+}
+
 /**
  * Register the service worker and subscribe to push notifications.
- * Returns the subscription object or null on failure.
+ * Returns the subscription object, or null when push is unavailable or not allowed.
+ * Throws when the server did not keep the subscription.
  */
 export async function subscribeToPush(userId) {
     if (!isPushSupported()) {
@@ -71,19 +88,7 @@ export async function subscribeToPush(userId) {
         applicationServerKey: urlBase64ToUint8Array(vapidPublicKey)
     });
 
-    // Send subscription to server
-    const subJson = subscription.toJSON();
-    await fetch(`${lexiconApiUrl}/api/push/subscribe`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-            userId: userId,
-            endpoint: subJson.endpoint,
-            keys: subJson.keys,
-            userAgent: navigator.userAgent
-        })
-    });
+    await saveSubscription(userId, subscription);
 
     devLog('Push subscription registered');
     return subscription;
@@ -116,13 +121,16 @@ export async function unsubscribeFromPush() {
 }
 
 /**
- * Check if user already has an active push subscription.
+ * Whether this browser is subscribed to push. If it is, the server is told again: it may have lost
+ * the subscription, or this browser may have belonged to another player before.
  */
-export async function getExistingSubscription() {
-    if (!isPushSupported()) return null;
+export async function refreshPushSubscription(userId) {
+    if (!isPushSupported()) return false;
 
     const registration = await navigator.serviceWorker.getRegistration('/sw-push.js');
-    if (!registration) return null;
+    const subscription = registration && await registration.pushManager.getSubscription();
+    if (!subscription) return false;
 
-    return await registration.pushManager.getSubscription();
+    await saveSubscription(userId, subscription);
+    return true;
 }
