@@ -50,7 +50,7 @@ test('push is off in a browser that never subscribed, even though the setting is
   expect(subscribeToPush).toHaveBeenCalledWith(7);
 });
 
-test('a subscribed browser shows push as on and can turn it off', async () => {
+test('turning push off in one browser leaves it on for the player\'s other devices', async () => {
   refreshPushSubscription.mockResolvedValueOnce(true);
   const updatePrefs = jest.fn(() => Promise.resolve(true));
   render(<NotificationSettings userId={7} prefs={{ ...prefs, enablePush: true }} updatePrefs={updatePrefs} />);
@@ -59,7 +59,7 @@ test('a subscribed browser shows push as on and can turn it off', async () => {
 
   fireEvent.click(pushSwitch);
   await waitFor(() => expect(unsubscribeFromPush).toHaveBeenCalled());
-  expect(updatePrefs).toHaveBeenCalledWith({ ...prefs, enablePush: false });
+  expect(updatePrefs).not.toHaveBeenCalled();
   expect(pushSwitch).not.toBeChecked();
 });
 

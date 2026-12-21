@@ -33,8 +33,9 @@ function Switch({ label, on, onToggle, disabled }) {
 /**
  * Per-user notification switches. updatePrefs (from useNotifications) resolves false when
  * the server did not keep a change and has already put the old value back; this says so.
- * The push switch also registers or drops this browser's Web Push subscription, and is only on
- * when this browser really has one: the saved setting is per player and on by default.
+ * The push switch registers or drops this browser's Web Push subscription, and is only on
+ * when this browser really has one: the saved setting is per player and on by default, and
+ * turning one browser off leaves it on for the player's other devices.
  */
 function NotificationSettings({ userId, prefs, prefsStatus = 'ready', updatePrefs, reloadPrefs }) {
   const [error, setError] = useState('');
@@ -78,7 +79,8 @@ function NotificationSettings({ userId, prefs, prefsStatus = 'ready', updatePref
           return;
         }
         if (prefs.enablePush || await save({ ...prefs, enablePush: true })) setSubscribed(true);
-      } else if (await save({ ...prefs, enablePush: false })) {
+      } else {
+        // Only this browser stops. The setting stays on, so the player's phone and other browsers keep their push.
         setSubscribed(false);
         await unsubscribeFromPush().catch(() => {});
       }
