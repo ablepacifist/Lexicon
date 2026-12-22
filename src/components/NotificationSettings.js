@@ -6,6 +6,7 @@ const CATEGORIES = [
   { key: 'enableVoiceJoin', label: 'Voice joins' },
   { key: 'enableMention', label: 'Mentions of me' },
   { key: 'enableMusic', label: 'Now playing (music)' },
+  { key: 'enableWeatherAlert', label: 'Weather alerts for my weather place' },
 ];
 
 const SAVE_FAILED = "Couldn't save that setting. Check your connection and try again.";
