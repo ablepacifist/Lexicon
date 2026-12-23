@@ -7,6 +7,7 @@ import ChunkedUpload from '../components/ChunkedUpload';
 import UploadProgressBar from '../components/UploadProgressBar';
 import '../styles/MediaUploadDownload.css';
 import { getApiUrls } from '../utils/apiUrls';
+import { authFetch } from '../utils/session';
 import formatBytes from '../utils/formatBytes';
 
 const { lexiconApiUrl: API_URL } = getApiUrls();
@@ -228,8 +229,7 @@ const MediaUploadDownload = () => {
 
   const refreshTorrents = useCallback(async (signal) => {
     if (!user) return;
-    const response = await fetch(`${API_URL}/api/torrents/active/${user.id}`, {
-      credentials: 'include',
+    const response = await authFetch(`${API_URL}/api/torrents/active/${user.id}`, {
       cache: 'no-store',
       signal,
     });
@@ -247,8 +247,7 @@ const MediaUploadDownload = () => {
 
     const check = async () => {
       try {
-        const response = await fetch(`${API_URL}/api/torrents/status`, {
-          credentials: 'include',
+        const response = await authFetch(`${API_URL}/api/torrents/status`, {
           cache: 'no-store',
           signal: controller.signal,
         });
@@ -316,9 +315,8 @@ const MediaUploadDownload = () => {
     try {
       setLoading(true);
       setMessage('');
-      const response = await fetch(`${API_URL}/api/torrents`, {
+      const response = await authFetch(`${API_URL}/api/torrents`, {
         method: 'POST',
-        credentials: 'include',
         body: formData,
       });
       const data = await response.json().catch(() => ({}));
@@ -347,9 +345,8 @@ const MediaUploadDownload = () => {
       danger: true,
     }))) return;
     try {
-      const response = await fetch(`${API_URL}/api/torrents/${infoHash}?userId=${user.id}`, {
+      const response = await authFetch(`${API_URL}/api/torrents/${infoHash}?userId=${user.id}`, {
         method: 'DELETE',
-        credentials: 'include',
       });
       if (response.ok) {
         setMessage('✅ Torrent removed');
@@ -387,9 +384,8 @@ const MediaUploadDownload = () => {
     try {
       setLoading(true);
       setMessage('');
-      const response = await fetch(`${API_URL}/api/media/upload-from-url`, {
+      const response = await authFetch(`${API_URL}/api/media/upload-from-url`, {
         method: 'POST',
-        credentials: 'include',
         body: formData,
       });
 
@@ -434,9 +430,8 @@ const MediaUploadDownload = () => {
         params.append('playlistName', playlistName);
       }
 
-      const response = await fetch(`${API_URL}/api/playlists/import-youtube?${params}`, {
+      const response = await authFetch(`${API_URL}/api/playlists/import-youtube?${params}`, {
         method: 'POST',
-        credentials: 'include',
       });
 
       if (response.ok) {
@@ -561,9 +556,7 @@ const MediaUploadDownload = () => {
   const fetchMyMedia = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`${API_URL}/api/media/user/${user.id}`, {
-        credentials: 'include'
-      });
+      const response = await authFetch(`${API_URL}/api/media/user/${user.id}`);
       if (response.ok) {
         const data = await response.json();
         setMediaFiles(data);
@@ -578,9 +571,7 @@ const MediaUploadDownload = () => {
   const fetchPublicMedia = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`${API_URL}/api/media/public`, {
-        credentials: 'include'
-      });
+      const response = await authFetch(`${API_URL}/api/media/public`);
       if (response.ok) {
         const data = await response.json();
         setMediaFiles(data);
@@ -599,9 +590,7 @@ const MediaUploadDownload = () => {
     }
     try {
       setLoading(true);
-      const response = await fetch(`${API_URL}/api/media/search?q=${encodeURIComponent(searchQuery)}`, {
-        credentials: 'include'
-      });
+      const response = await authFetch(`${API_URL}/api/media/search?q=${encodeURIComponent(searchQuery)}`);
       if (response.ok) {
         const data = await response.json();
         setMediaFiles(data);
@@ -615,9 +604,7 @@ const MediaUploadDownload = () => {
 
   const handleDownload = async (mediaId, filename) => {
     try {
-      const response = await fetch(`${API_URL}/api/media/${mediaId}/download`, {
-        credentials: 'include'
-      });
+      const response = await authFetch(`${API_URL}/api/media/${mediaId}/download`);
       if (response.ok) {
         const blob = await response.blob();
         const url = window.URL.createObjectURL(blob);
@@ -643,9 +630,8 @@ const MediaUploadDownload = () => {
 
   const handleSaveEdit = async () => {
     try {
-      const response = await fetch(`${API_URL}/api/media/${editingFile.id}?userId=${user.id}`, {
+      const response = await authFetch(`${API_URL}/api/media/${editingFile.id}?userId=${user.id}`, {
         method: 'PUT',
-        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: editTitle,
@@ -684,9 +670,8 @@ const MediaUploadDownload = () => {
       danger: true,
     }))) return;
     try {
-      const response = await fetch(`${API_URL}/api/media/${mediaId}?userId=${user.id}`, {
+      const response = await authFetch(`${API_URL}/api/media/${mediaId}?userId=${user.id}`, {
         method: 'DELETE',
-        credentials: 'include'
       });
       if (response.ok) {
         setMessage('✅ File deleted successfully!');

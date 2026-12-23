@@ -5,6 +5,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './PokemonMap.css';
 import { getApiUrls } from '../utils/apiUrls';
+import { authFetch } from '../utils/session';
 import { useAvatar } from '../hooks/useAvatar';
 import CatchScreen3D from './CatchScreen3D';
 import WildBattle from './WildBattle';
@@ -200,7 +201,7 @@ export default function PokemonMap() {
 
     // ── Resolve username after auth (useAvatar hook handles the URL from here) ──
     useEffect(() => {
-        fetch(`${pokemonApiUrl}/api/pokemon/auth/me`, { credentials: 'include' })
+        authFetch(`${pokemonApiUrl}/api/pokemon/auth/me`)
             .then(r => r.ok ? r.json() : null)
             .then(data => { if (data?.username) setPlayerUsername(data.username); })
             .catch(() => {});
@@ -208,7 +209,7 @@ export default function PokemonMap() {
 
     // ── Player stats ─────────────────────────────────────────────────────────
     const loadPlayerStats = useCallback(() => {
-        fetch(`${pokemonApiUrl}/api/pokemon/player/stats`, { credentials: 'include' })
+        authFetch(`${pokemonApiUrl}/api/pokemon/player/stats`)
             .then(r => r.ok ? r.json() : null)
             .then(data => { if (data) setPlayerStats(data); })
             .catch(() => {});
@@ -249,16 +250,16 @@ export default function PokemonMap() {
     const fetchNearby = useCallback(() => {
         if (!playerPos) return;
         const [lat, lng] = playerPos;
-        fetch(`${pokemonApiUrl}/api/pokemon/nearby?lat=${lat}&lng=${lng}&radius=500`, { credentials: 'include' })
+        authFetch(`${pokemonApiUrl}/api/pokemon/nearby?lat=${lat}&lng=${lng}&radius=500`)
             .then(asArray).then(setSpawns).catch(() => {});
-        fetch(`${pokemonApiUrl}/api/pokemon/pokestops/nearby?lat=${lat}&lng=${lng}&radius=500`, { credentials: 'include' })
+        authFetch(`${pokemonApiUrl}/api/pokemon/pokestops/nearby?lat=${lat}&lng=${lng}&radius=500`)
             .then(asArray).then(setStops).catch(() => {});
-        fetch(`${pokemonApiUrl}/api/pokemon/gyms/nearby?lat=${lat}&lng=${lng}&radius=500`, { credentials: 'include' })
+        authFetch(`${pokemonApiUrl}/api/pokemon/gyms/nearby?lat=${lat}&lng=${lng}&radius=500`)
             .then(asArray).then(setGyms).catch(() => {});
 
         // Report the ping to the walk engine → advances eggs + buddy candy.
-        fetch(`${pokemonApiUrl}/api/pokemon/walk`, {
-            method: 'POST', credentials: 'include',
+        authFetch(`${pokemonApiUrl}/api/pokemon/walk`, {
+            method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ lat, lng }),
         })
@@ -306,7 +307,7 @@ export default function PokemonMap() {
     // ── Catch screen open ─────────────────────────────────────────────────────
     async function openCatchScreen(spawn) {
         try {
-            const res  = await fetch(`${pokemonApiUrl}/api/pokemon/items`, { credentials: 'include' });
+            const res  = await authFetch(`${pokemonApiUrl}/api/pokemon/items`);
             const list = await res.json();
             const map  = {};
             list.forEach(i => { map[i.itemType] = i.quantity; });
@@ -327,8 +328,8 @@ export default function PokemonMap() {
         // If this throw screen was opened from a battle and we leave without catching,
         // tell the server to drop the battle session.
         if (battleCatchId && catchTarget) {
-            fetch(`${pokemonApiUrl}/api/pokemon/battle/end`, {
-                method: 'POST', credentials: 'include',
+            authFetch(`${pokemonApiUrl}/api/pokemon/battle/end`, {
+                method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ battleId: battleCatchId }),
             }).catch(() => {});
@@ -394,8 +395,8 @@ export default function PokemonMap() {
 
         try {
             // Fire API immediately so server processes while animation plays
-            const fetchPromise = fetch(`${pokemonApiUrl}/api/pokemon/catch`, {
-                method: 'POST', credentials: 'include',
+            const fetchPromise = authFetch(`${pokemonApiUrl}/api/pokemon/catch`, {
+                method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     spawnId:  catchTarget.id,
@@ -455,8 +456,8 @@ export default function PokemonMap() {
         setSpinningStopId(stop.id);
         setTimeout(() => setSpinningStopId(null), 1200);
         try {
-            const res  = await fetch(`${pokemonApiUrl}/api/pokemon/pokestop/spin`, {
-                method: 'POST', credentials: 'include',
+            const res  = await authFetch(`${pokemonApiUrl}/api/pokemon/pokestop/spin`, {
+                method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ stopId: stop.id, lat: playerPos[0], lng: playerPos[1] }),
             });
@@ -468,8 +469,8 @@ export default function PokemonMap() {
 
     async function lurePokestop(stop) {
         try {
-            const res = await fetch(`${pokemonApiUrl}/api/pokemon/pokestop/lure`, {
-                method: 'POST', credentials: 'include',
+            const res = await authFetch(`${pokemonApiUrl}/api/pokemon/pokestop/lure`, {
+                method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ stopId: stop.id }),
             });
@@ -484,8 +485,8 @@ export default function PokemonMap() {
     async function spinGym(gym) {
         if (!playerPos) return showToast('No GPS signal');
         try {
-            const res = await fetch(`${pokemonApiUrl}/api/pokemon/gym/spin`, {
-                method: 'POST', credentials: 'include',
+            const res = await authFetch(`${pokemonApiUrl}/api/pokemon/gym/spin`, {
+                method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ gymId: gym.id, lat: playerPos[0], lng: playerPos[1] }),
             });
@@ -497,8 +498,8 @@ export default function PokemonMap() {
 
     async function chooseTeam(team) {
         try {
-            const res = await fetch(`${pokemonApiUrl}/api/pokemon/team`, {
-                method: 'POST', credentials: 'include',
+            const res = await authFetch(`${pokemonApiUrl}/api/pokemon/team`, {
+                method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ team }),
             });
@@ -526,8 +527,8 @@ export default function PokemonMap() {
         if (placingGym) {
             setPlacingGym(false);
             try {
-                const res = await fetch(`${pokemonApiUrl}/api/pokemon/gym/add`, {
-                    method: 'POST', credentials: 'include',
+                const res = await authFetch(`${pokemonApiUrl}/api/pokemon/gym/add`, {
+                    method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ name: 'Gym', lat: latlng.lat, lng: latlng.lng }),
                 });
@@ -546,8 +547,8 @@ export default function PokemonMap() {
         setSavingStop(true);
         try {
             const name = stopName.trim() || 'New Pokéstop';
-            const res  = await fetch(`${pokemonApiUrl}/api/pokemon/pokestop/add`, {
-                method: 'POST', credentials: 'include',
+            const res  = await authFetch(`${pokemonApiUrl}/api/pokemon/pokestop/add`, {
+                method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ name, lat: pendingStop.lat, lng: pendingStop.lng }),
             });
