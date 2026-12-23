@@ -54,7 +54,7 @@ const NotFound = lazy(() => import('./pages/NotFound'));
 const { lexiconApiUrl: API_URL } = getApiUrls();
 
 /** How long the session check may take before the app stops waiting on it. */
-const SESSION_CHECK_TIMEOUT_MS = 8000;
+const SESSION_CHECK_TIMEOUT_MS = 30000;
 
 /** Shown while a page's code or the session is still arriving. */
 function PageLoading({ label = 'Loading…' }) {
