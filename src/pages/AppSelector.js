@@ -16,6 +16,7 @@ const APPS = [
   { to: '/alchemy-dashboard', name: 'Alchemy', desc: 'Forage ingredients and brew potions.' },
   { to: '/holdfast', name: 'Holdfast', desc: 'Run your settlement.' },
   { to: '/events', name: 'Events', desc: 'Plans and polls you can share by link.' },
+  { to: '/weather', name: 'Weather', desc: 'Conditions now, the next 48 hours and weather alerts.' },
 ];
 
 const AppSelector = () => {

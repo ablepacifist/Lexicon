@@ -5,6 +5,7 @@ export const TYPE_ICON = {
   voice_join: '🔊',
   mention: '@',
   music: '🎵',
+  weather_alert: '!',
 };
 
 export function relativeTime(value) {

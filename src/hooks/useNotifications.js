@@ -10,6 +10,7 @@ const DEFAULT_PREFS = {
   enableMention: true,
   enableMusic: false,
   enablePush: true,
+  enableWeatherAlert: true,
 };
 
 /**

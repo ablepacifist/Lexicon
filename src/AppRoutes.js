@@ -48,6 +48,7 @@ const Events = lazy(() => import('./pages/Events'));
 const EventVote = lazy(() => import('./pages/EventVote'));
 const PollVote = lazy(() => import('./pages/PollVote'));
 const PrinterMonitor = lazy(() => import('./pages/PrinterMonitor'));
+const Weather = lazy(() => import('./pages/Weather'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 const { lexiconApiUrl: API_URL } = getApiUrls();
@@ -168,6 +169,7 @@ function AppRoutes() {
         <Route path="/profile" element={priv(<Profile />)} />
         <Route path="/admin/users" element={priv(<AdminUsers />)} />
         <Route path="/events" element={priv(<Events />)} />
+        <Route path="/weather" element={priv(<Weather />)} />
         <Route path="/recordings/:recordingId" element={priv(<RecordingDetail />)} />
 
         {/* PokéWorld */}
