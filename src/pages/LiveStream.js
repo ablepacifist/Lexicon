@@ -41,6 +41,7 @@ function LiveStream({ channel }) {
     const mediaEndedInProgressRef = useRef(false);
     const skipHandledRef = useRef(false);
     const prevMediaIdRef = useRef(null);
+    const serverSnapshotRef = useRef({ positionMs: 0, receivedAt: 0 });
 
     const lexiconApiUrl = getApiUrls().lexiconApiUrl;
 
@@ -50,6 +51,12 @@ function LiveStream({ channel }) {
             if (response.ok) {
                 const data = await response.json();
                 if (data.success) {
+                    if (data.calculatedPositionMs != null) {
+                        serverSnapshotRef.current = {
+                            positionMs: data.calculatedPositionMs,
+                            receivedAt: Date.now(),
+                        };
+                    }
                     setStreamState(data.state);
                     if (data.state?.currentMediaId) {
                         const mediaResponse = await authFetch(
@@ -128,6 +135,12 @@ function LiveStream({ channel }) {
 
             eventSource.addEventListener('init', (event) => {
                 const data = JSON.parse(event.data);
+                if (data.calculatedPositionMs != null) {
+                    serverSnapshotRef.current = {
+                        positionMs: data.calculatedPositionMs,
+                        receivedAt: Date.now(),
+                    };
+                }
                 if (data.state) {
                     setStreamState(data.state);
                     if (data.state.currentMedia) {
@@ -155,6 +168,12 @@ function LiveStream({ channel }) {
             eventSource.addEventListener('state-update', (event) => {
                 const data = JSON.parse(event.data);
                 if (data.data) {
+                    if (data.data.calculatedPositionMs != null) {
+                        serverSnapshotRef.current = {
+                            positionMs: data.data.calculatedPositionMs,
+                            receivedAt: Date.now(),
+                        };
+                    }
                     setStreamState(data.data);
                     setLastSyncTime(new Date());
 
@@ -227,33 +246,31 @@ function LiveStream({ channel }) {
     }, [user, navigate, fetchStreamState, fetchQueue]);
 
     const calculateCurrentPosition = useCallback(() => {
-        if (!streamState || !streamState.currentStartTime) return 0;
-        const startTime = new Date(streamState.currentStartTime).getTime();
-        const elapsed = Date.now() - startTime;
-        const initialPosition = streamState.currentPositionMs || 0;
-        return Math.max(0, initialPosition + elapsed);
-    }, [streamState]);
+        const snap = serverSnapshotRef.current;
+        if (!snap.receivedAt) return 0;
+        return Math.max(0, snap.positionMs + (Date.now() - snap.receivedAt));
+    }, []);
+
+    const seekToServerPosition = useCallback(() => {
+        if (!mediaRef.current) return;
+        const serverPosition = calculateCurrentPosition();
+        mediaRef.current.currentTime = serverPosition / 1000;
+    }, [calculateCurrentPosition]);
 
     useEffect(() => {
         if (!mediaRef.current || !streamState || !currentMedia) return;
 
-        const syncPlayback = (isInitialSync = false) => {
+        const syncPlayback = () => {
             if (!mediaRef.current) return;
             const serverPosition = calculateCurrentPosition();
             const currentPosition = mediaRef.current.currentTime * 1000;
             const drift = Math.abs(currentPosition - serverPosition);
-
-            if (isInitialSync || drift > 30000) {
+            if (drift > 2000) {
                 mediaRef.current.currentTime = serverPosition / 1000;
             }
         };
 
-        if (!hasSyncedRef.current) {
-            syncPlayback(true);
-            hasSyncedRef.current = true;
-        }
-
-        syncIntervalRef.current = setInterval(() => syncPlayback(false), 60000);
+        syncIntervalRef.current = setInterval(syncPlayback, 10000);
         return () => { if (syncIntervalRef.current) clearInterval(syncIntervalRef.current); };
     }, [streamState, currentMedia, calculateCurrentPosition]);
 
@@ -267,13 +284,21 @@ function LiveStream({ channel }) {
             skipHandledRef.current = false;
             return;
         }
+        const el = mediaRef.current;
         const newSrc = `${lexiconApiUrl}/api/media/stream/${currentMedia.id}`;
-        if (mediaRef.current.src !== newSrc) {
-            mediaRef.current.src = newSrc;
+        if (el.src !== newSrc) {
+            el.src = newSrc;
         }
-        mediaRef.current.load();
-        mediaRef.current.play().catch(e => devLog('Auto-play after track change:', e));
-    }, [currentMedia, lexiconApiUrl]);
+
+        const onReady = () => {
+            el.removeEventListener('loadedmetadata', onReady);
+            seekToServerPosition();
+            hasSyncedRef.current = true;
+            el.play().catch(e => devLog('Auto-play after track change:', e));
+        };
+        el.addEventListener('loadedmetadata', onReady);
+        el.load();
+    }, [currentMedia, lexiconApiUrl, seekToServerPosition]);
 
     const handleSkip = useCallback(async () => {
         try {
@@ -292,6 +317,12 @@ function LiveStream({ channel }) {
             if (stateResp.ok) {
                 const stateData = await stateResp.json();
                 if (stateData.success) {
+                    if (stateData.calculatedPositionMs != null) {
+                        serverSnapshotRef.current = {
+                            positionMs: stateData.calculatedPositionMs,
+                            receivedAt: Date.now(),
+                        };
+                    }
                     setStreamState(stateData.state);
                     if (stateData.state?.currentMediaId) {
                         const mediaResp = await authFetch(`${lexiconApiUrl}/api/media/${stateData.state.currentMediaId}`);
