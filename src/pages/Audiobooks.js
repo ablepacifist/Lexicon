@@ -6,8 +6,10 @@ import '../styles/MediaPlayer.css';
 import './PageStyles.css';
 import { NETWORK_ERROR } from '../utils/responseError';
 import devLog from '../utils/devLog';
+import fetchPlaylists from '../utils/fetchPlaylists';
 import ModalFrame from '../components/ModalFrame';
 import pressable from '../utils/pressable';
+import formatBytes from '../utils/formatBytes';
 
 function Audiobooks() {
     const { user } = useContext(UserContext);
@@ -46,7 +48,7 @@ function Audiobooks() {
             return;
         }
         fetchAudiobooks();
-        fetchPlaylists();
+        loadPlaylists();
     }, [user]);
 
     // Deep-link: auto-play a specific audiobook from URL param
@@ -98,22 +100,9 @@ function Audiobooks() {
         }
     };
 
-    const fetchPlaylists = async () => {
+    const loadPlaylists = async () => {
         try {
-            const [userResp, publicResp] = await Promise.all([
-                fetch(`${lexiconApiUrl}/api/playlists/user/${user.id}`, { credentials: 'include' }),
-                fetch(`${lexiconApiUrl}/api/playlists/public`, { credentials: 'include' })
-            ]);
-
-            if (userResp.ok || publicResp.ok) {
-                const userPlaylists = userResp.ok ? await userResp.json() : [];
-                const publicPlaylists = publicResp.ok ? await publicResp.json() : [];
-                
-                const audiobookPlaylists = [...userPlaylists, ...publicPlaylists].filter(
-                    p => p.mediaType === 'AUDIOBOOK'
-                );
-                setPlaylists(audiobookPlaylists);
-            }
+            setPlaylists(await fetchPlaylists(user.id, 'AUDIOBOOK'));
         } catch (err) {
             devLog('Could not fetch playlists:', err.message);
         }
@@ -365,11 +354,7 @@ function Audiobooks() {
         return `${minutes}:${seconds.toString().padStart(2, '0')}`;
     };
 
-    const formatFileSize = (bytes) => {
-        if (!bytes) return 'N/A';
-        const mb = bytes / (1024 * 1024);
-        return mb.toFixed(2) + ' MB';
-    };
+
 
     const getStreamUrl = (book) => {
         return `${lexiconApiUrl}/api/media/stream/${book.id}`;
@@ -626,7 +611,7 @@ function Audiobooks() {
                                             <span className="audio-type">
                                                 {book.isPersonal ? '🔒 Personal' : '🌐 Public'}
                                             </span>
-                                            <span className="audio-size">{formatFileSize(book.fileSize)}</span>
+                                            <span className="audio-size">{formatBytes(book.fileSize)}</span>
                                         </div>
                                     </div>
                                     <div className="media-item-actions">

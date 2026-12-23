@@ -6,8 +6,10 @@ import '../styles/MediaPlayer.css';
 import './PageStyles.css';
 import { NETWORK_ERROR } from '../utils/responseError';
 import devLog from '../utils/devLog';
+import fetchPlaylists from '../utils/fetchPlaylists';
 import ModalFrame from '../components/ModalFrame';
 import pressable from '../utils/pressable';
+import formatBytes from '../utils/formatBytes';
 
 /** MediaError codes: 2 network, 3 decode, 4 source not supported. */
 function videoErrorText(code) {
@@ -50,7 +52,7 @@ function VideoPlayer() {
             return;
         }
         fetchVideos();
-        fetchPlaylists();
+        loadPlaylists();
     }, [user]);
 
     // Deep-link: auto-play a specific video from URL param
@@ -116,23 +118,9 @@ function VideoPlayer() {
         }
     };
 
-    const fetchPlaylists = async () => {
+    const loadPlaylists = async () => {
         try {
-            const [userResp, publicResp] = await Promise.all([
-                fetch(`${lexiconApiUrl}/api/playlists/user/${user.id}`, { credentials: 'include' }),
-                fetch(`${lexiconApiUrl}/api/playlists/public`, { credentials: 'include' })
-            ]);
-
-            if (userResp.ok || publicResp.ok) {
-                const userPlaylists = userResp.ok ? await userResp.json() : [];
-                const publicPlaylists = publicResp.ok ? await publicResp.json() : [];
-                
-                // Filter for video playlists only
-                const videoPlaylists = [...userPlaylists, ...publicPlaylists].filter(
-                    p => p.mediaType === 'VIDEO'
-                );
-                setPlaylists(videoPlaylists);
-            }
+            setPlaylists(await fetchPlaylists(user.id, 'VIDEO'));
         } catch (err) {
             devLog('Could not fetch playlists:', err.message);
         }
@@ -318,11 +306,7 @@ function VideoPlayer() {
         }
     };
 
-    const formatFileSize = (bytes) => {
-        if (!bytes) return 'N/A';
-        const mb = bytes / (1024 * 1024);
-        return mb > 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb.toFixed(2)} MB`;
-    };
+
 
     return (
         <div className="media-player-container">
@@ -498,7 +482,7 @@ function VideoPlayer() {
                                                     <span className="video-type">
                                                         {video.isPersonal ? '🔒 Personal' : '🌐 Public'}
                                                     </span>
-                                                    <span className="video-size">{formatFileSize(video.fileSize)}</span>
+                                                    <span className="video-size">{formatBytes(video.fileSize)}</span>
                                                 </div>
                                             </div>
                                             <div className="media-item-actions">

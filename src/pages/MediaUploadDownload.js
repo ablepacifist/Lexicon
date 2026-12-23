@@ -7,6 +7,7 @@ import ChunkedUpload from '../components/ChunkedUpload';
 import UploadProgressBar from '../components/UploadProgressBar';
 import '../styles/MediaUploadDownload.css';
 import { getApiUrls } from '../utils/apiUrls';
+import formatBytes from '../utils/formatBytes';
 
 const { lexiconApiUrl: API_URL } = getApiUrls();
 
@@ -211,13 +212,6 @@ const MediaUploadDownload = () => {
     setUploadProgress(progress);
   };
 
-  const formatFileSize = (bytes) => {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-  };
 
   // ── Torrents ──────────────────────────────────────────────────────────────────
   // qBittorrent on this machine does the downloading, bound to the VPN tunnel. It is not
@@ -857,7 +851,7 @@ const MediaUploadDownload = () => {
                   borderRadius: '5px',
                   fontSize: '14px'
                 }}>
-                  <strong>File Size:</strong> {formatFileSize(uploadFile.size)}<br />
+                  <strong>File Size:</strong> {formatBytes(uploadFile.size)}<br />
                   {uploadFile.size >= LARGE_FILE_THRESHOLD ? (
                     <span style={{ color: '#fde68a' }}>
                       📦 <strong>Large file detected</strong> - will use chunked upload for better reliability and resumability

@@ -1,6 +1,7 @@
 import React, { useState, useContext } from 'react';
 import { UserContext } from '../context/UserContext';
 import { getApiUrls } from '../utils/apiUrls';
+import formatBytes from '../utils/formatBytes';
 
 const { lexiconApiUrl: API_URL } = getApiUrls();
 const CHUNK_SIZE = 10 * 1024 * 1024; // 10MB chunks
@@ -239,13 +240,6 @@ const ChunkedUpload = ({ file, title, description, isPublic, mediaType, onSucces
     setIsPaused(false);
   };
 
-  const formatFileSize = (bytes) => {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-  };
 
   if (!file || file.size < LARGE_FILE_THRESHOLD) {
     return null; // Don't show chunked upload for small files
@@ -257,7 +251,7 @@ const ChunkedUpload = ({ file, title, description, isPublic, mediaType, onSucces
       
       <div style={{ marginBottom: '15px' }}>
         <strong>File:</strong> {file.name}<br />
-        <strong>Size:</strong> {formatFileSize(file.size)}<br />
+        <strong>Size:</strong> {formatBytes(file.size)}<br />
         <strong>Chunks:</strong> {totalChunks > 0 ? `${uploadedChunks.size}/${totalChunks}` : 'Calculating...'}
       </div>
 

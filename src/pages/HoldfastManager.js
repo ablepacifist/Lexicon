@@ -4,6 +4,7 @@ import HoldfastIcon from '../components/holdfast/HoldfastIcon';
 import { UserContext } from '../context/UserContext';
 import { getApiUrls } from '../utils/apiUrls';
 import { identityHeaders, errorMessage } from '../utils/lexiconIdentity';
+import { authFetch } from '../utils/session';
 import { hasPermission } from '../utils/sessionUser';
 import './HoldfastManager.css';
 
@@ -64,7 +65,7 @@ function HoldfastManager() {
 
   const fetchAll = useCallback(async () => {
     try {
-      const res = await fetch(`${API_URL}/api/holdfast/all`, { credentials: 'include' });
+      const res = await authFetch(`${API_URL}/api/holdfast/all`);
       if (!res.ok) throw new Error('Failed to load holdfasts');
       const data = await res.json();
       setHoldfasts(data);
@@ -77,7 +78,7 @@ function HoldfastManager() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_URL}/api/holdfast/${encodeURIComponent(groupName)}`, { credentials: 'include' });
+      const res = await authFetch(`${API_URL}/api/holdfast/${encodeURIComponent(groupName)}`);
       if (!res.ok) throw new Error('Failed to load holdfast status');
       const data = await res.json();
       setStatus(data);
@@ -93,7 +94,7 @@ function HoldfastManager() {
   const fetchEventLog = useCallback(async (groupName) => {
     setLogLoading(true);
     try {
-      const res = await fetch(`${API_URL}/api/holdfast/${encodeURIComponent(groupName)}/events`, { credentials: 'include' });
+      const res = await authFetch(`${API_URL}/api/holdfast/${encodeURIComponent(groupName)}/events`);
       if (!res.ok) throw new Error('Failed to load event log');
       const data = await res.json();
       setEventLog(data);
@@ -117,10 +118,9 @@ function HoldfastManager() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_URL}/api/holdfast/create`, {
+      const res = await authFetch(`${API_URL}/api/holdfast/create`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify({ groupName: createGroup.trim(), holdfastName: createName.trim() || 'Lockwood' }),
       });
       if (!res.ok) {
@@ -145,10 +145,9 @@ function HoldfastManager() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_URL}/api/holdfast/advance`, {
+      const res = await authFetch(`${API_URL}/api/holdfast/advance`, {
         method: 'POST',
         headers: await identityHeaders({ 'Content-Type': 'application/json' }),
-        credentials: 'include',
         body: JSON.stringify({ groupName: selected.groupName, days: Number(advanceDays) }),
       });
       if (!res.ok) {
@@ -171,10 +170,9 @@ function HoldfastManager() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_URL}/api/holdfast/build`, {
+      const res = await authFetch(`${API_URL}/api/holdfast/build`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify({ groupName: selected.groupName, buildingType }),
       });
       const data = await res.json();
@@ -195,10 +193,9 @@ function HoldfastManager() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_URL}/api/holdfast/deposit`, {
+      const res = await authFetch(`${API_URL}/api/holdfast/deposit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify({ groupName: selected.groupName, gold: Number(depositAmount) }),
       });
       if (!res.ok) throw new Error('Deposit failed');
@@ -225,10 +222,9 @@ function HoldfastManager() {
         grain: Number(withdrawForm.grain) || 0,
         tools: Number(withdrawForm.tools) || 0,
       };
-      const res = await fetch(`${API_URL}/api/holdfast/withdraw`, {
+      const res = await authFetch(`${API_URL}/api/holdfast/withdraw`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify(body),
       });
       if (!res.ok) {
@@ -250,10 +246,9 @@ function HoldfastManager() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_URL}/api/holdfast/${encodeURIComponent(selected.groupName)}`, {
+      const res = await authFetch(`${API_URL}/api/holdfast/${encodeURIComponent(selected.groupName)}`, {
         method: 'DELETE',
         headers: await identityHeaders(),
-        credentials: 'include',
       });
       if (!res.ok) {
         throw new Error(await errorMessage(res, 'Could not delete the holdfast'));
@@ -273,10 +268,9 @@ function HoldfastManager() {
     setReplanting(true);
     setError(null);
     try {
-      const res = await fetch(`${API_URL}/api/holdfast/replant`, {
+      const res = await authFetch(`${API_URL}/api/holdfast/replant`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify({ groupName: selected.groupName, fieldType }),
       });
       const data = await res.json();
@@ -295,10 +289,9 @@ function HoldfastManager() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_URL}/api/holdfast/toggle-food-market`, {
+      const res = await authFetch(`${API_URL}/api/holdfast/toggle-food-market`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify({ groupName: selected.groupName }),
       });
       if (!res.ok) throw new Error('Toggle failed');
