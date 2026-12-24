@@ -280,8 +280,8 @@ const AlchemyDashboard = () => {
                     onChange={(e) => setBrewSelection({ ...brewSelection, [slot]: e.target.value })}
                   >
                     <option value="">Choose…</option>
-                    {ingredients.map((ing) => (
-                      <option key={ing.id} value={ing.id}>{ing.name}</option>
+                    {ingredients.filter((ing) => ing.quantity > 0).map((ing) => (
+                      <option key={ing.id} value={ing.id}>{ing.name} ({ing.quantity})</option>
                     ))}
                   </select>
                 </div>
