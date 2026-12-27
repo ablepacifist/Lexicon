@@ -118,7 +118,7 @@ export default function MediaTorrentPanel({ user, setMessage, confirm }) {
       const response = await authFetch(`${API_URL}/api/torrents`, { method: 'POST', body: formData });
       const data = await response.json().catch(() => ({}));
       if (response.ok && data.success) {
-        setMessage(`Downloading "${data.name}". Only .mp3 and .mp4 files will be added.`);
+        setMessage(`Downloading "${data.name}". Only .mp3, .mp4 and .mkv files will be added; .mkv videos are converted to .mp4 first.`);
         setTorrentFile(null); setTorrentUrl(''); setTorrentTitle('');
         refreshTorrents().catch(() => {});
       } else {
@@ -149,8 +149,10 @@ export default function MediaTorrentPanel({ user, setMessage, confirm }) {
       <h2 style={{ marginBottom: '10px', color: '#e0e0e8' }}>Torrent</h2>
       <p className="info-note" style={{ marginBottom: '24px' }}>
         This machine downloads the torrent over its VPN and adds only the
-        <strong> .mp3 and .mp4 </strong> files to Lexicon -- nothing else in the torrent is
-        downloaded at all. Deleting an added file later also removes it from the torrent.
+        <strong> .mp3, .mp4 and .mkv </strong> files to Lexicon -- nothing else in the torrent is
+        downloaded at all. An .mkv video is converted to .mp4 so every browser can play it, which
+        can take a while for long or 4K videos. Deleting an added file later also removes it from
+        the torrent.
       </p>
 
       {torrentReady === false && (
