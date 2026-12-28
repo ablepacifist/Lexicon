@@ -1,5 +1,6 @@
 import React from 'react';
 import Navbar from '../components/Navbar';
+import YearProgress from '../components/YearProgress';
 import { navigateToVoice } from '../utils/voiceNavigation';
 import { getApiUrls } from '../utils/apiUrls';
 import heroImg from '../assets/images/extra_photos/wide_me_landing.webp';
@@ -38,6 +39,7 @@ const Landing = () => {
                 About Me
               </a>
             </div>
+            <YearProgress />
           </div>
         </div>
         <div className="hero-scroll-indicator">
