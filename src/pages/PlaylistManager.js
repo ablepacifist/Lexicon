@@ -501,6 +501,7 @@ function AddMediaWindow({ api, user, playlist, inPlaylist, onAdd, onClose }) {
     const [error, setError] = useState('');
     const [query, setQuery] = useState('');
     const [source, setSource] = useState('all');
+    const [sortBy, setSortBy] = useState('newest');
     const [picked, setPicked] = useState(() => new Set());
     const [working, setWorking] = useState(false);
 
@@ -529,12 +530,18 @@ function AddMediaWindow({ api, user, playlist, inPlaylist, onAdd, onClose }) {
     const candidates = useMemo(() => {
         if (!media) return [];
         const q = query.trim().toLowerCase();
-        return media
+        const filtered = media
             .filter((m) => matchesPlaylistType(playlist.mediaType, m))
             .filter((m) => source === 'all' || (source === 'mine' ? m.mine : !m.mine))
-            .filter((m) => !q || mediaTitle(m).toLowerCase().includes(q) || m.description?.toLowerCase().includes(q))
-            .sort((a, b) => mediaTitle(a).localeCompare(mediaTitle(b), undefined, { numeric: true }));
-    }, [media, query, source, playlist.mediaType]);
+            .filter((m) => !q || mediaTitle(m).toLowerCase().includes(q) || m.description?.toLowerCase().includes(q));
+        switch (sortBy) {
+            case 'oldest': return filtered.sort((a, b) => (a.uploadDate || '').localeCompare(b.uploadDate || ''));
+            case 'a-z':    return filtered.sort((a, b) => mediaTitle(a).localeCompare(mediaTitle(b), undefined, { numeric: true }));
+            case 'z-a':    return filtered.sort((a, b) => mediaTitle(b).localeCompare(mediaTitle(a), undefined, { numeric: true }));
+            case 'newest':
+            default:       return filtered.sort((a, b) => (b.uploadDate || '').localeCompare(a.uploadDate || ''));
+        }
+    }, [media, query, source, sortBy, playlist.mediaType]);
 
     const addable = candidates.filter((m) => !inPlaylist.has(m.id));
     const pickedList = addable.filter((m) => picked.has(m.id));
@@ -578,6 +585,13 @@ function AddMediaWindow({ api, user, playlist, inPlaylist, onAdd, onClose }) {
                         <button key={value} type="button" aria-pressed={source === value} className={`pl-chip ${source === value ? 'is-active' : ''}`} onClick={() => setSource(value)}>{label}</button>
                     ))}
                 </div>
+                <label className="pl-sr-only" htmlFor="pl-add-sort">Sort by</label>
+                <select id="pl-add-sort" className="pl-sort" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                    <option value="newest">Newest</option>
+                    <option value="oldest">Oldest</option>
+                    <option value="a-z">A &ndash; Z</option>
+                    <option value="z-a">Z &ndash; A</option>
+                </select>
             </div>
 
             {error && <div className="lx-alert lx-alert--error">{error}</div>}

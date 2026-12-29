@@ -8,6 +8,7 @@ import { getApiUrls } from '../utils/apiUrls';
 import apiFetch, { clearMobileToken } from '../utils/apiFetch';
 import { authFetch } from '../utils/session';
 import { errorMessage } from '../utils/responseError';
+import formatBytes from '../utils/formatBytes';
 import Navbar from './Navbar';
 import NotificationSettings from './NotificationSettings';
 import { useConfirm } from './ConfirmDialog';
@@ -16,16 +17,9 @@ import '../pages/PageStyles.css';
 import './NotificationBell.css';
 import './Profile.css';
 
-const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+export { formatBytes };
 
-/** "1.4 GB", "820 MB": storage as people read it. */
-export function formatBytes(bytes) {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 MB';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-  const value = bytes / 1024 ** i;
-  return `${value >= 10 || i === 0 ? Math.round(value) : Number(value.toFixed(1))} ${units[i]}`;
-}
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 
 /** A date the server sent (ISO LocalDateTime), or null when missing or unreadable. */
 function readDate(value) {

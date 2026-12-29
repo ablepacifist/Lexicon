@@ -8,8 +8,10 @@ import '../styles/MediaPlayer.css';
 import './PageStyles.css';
 import { NETWORK_ERROR } from '../utils/responseError';
 import devLog from '../utils/devLog';
+import fetchPlaylists from '../utils/fetchPlaylists';
 import ModalFrame from '../components/ModalFrame';
 import pressable from '../utils/pressable';
+import formatBytes from '../utils/formatBytes';
 
 // Read once: the flag is for whoever is debugging, not something to toggle while playing.
 const showStreamLog = typeof window !== 'undefined'
@@ -73,7 +75,7 @@ function AudioPlayer() {
             return;
         }
         fetchAudioFiles();
-        fetchPlaylists();
+        loadPlaylists();
     }, [user]);
 
     // Deep-link: auto-play a specific track from URL param
@@ -141,23 +143,9 @@ function AudioPlayer() {
         }
     };
 
-    const fetchPlaylists = async () => {
+    const loadPlaylists = async () => {
         try {
-            const [userResp, publicResp] = await Promise.all([
-                fetch(`${lexiconApiUrl}/api/playlists/user/${user.id}`, { credentials: 'include' }),
-                fetch(`${lexiconApiUrl}/api/playlists/public`, { credentials: 'include' })
-            ]);
-
-            if (userResp.ok || publicResp.ok) {
-                const userPlaylists = userResp.ok ? await userResp.json() : [];
-                const publicPlaylists = publicResp.ok ? await publicResp.json() : [];
-                
-                // Filter for music/audio playlists only
-                const audioPlaylists = [...userPlaylists, ...publicPlaylists].filter(
-                    p => p.mediaType === 'MUSIC' || p.mediaType === 'AUDIO'
-                );
-                setPlaylists(audioPlaylists);
-            }
+            setPlaylists(await fetchPlaylists(user.id, ['MUSIC', 'AUDIO']));
         } catch (err) {
             devLog('Could not fetch playlists:', err.message);
         }
@@ -589,12 +577,6 @@ function AudioPlayer() {
         return `${minutes}:${seconds.toString().padStart(2, '0')}`;
     };
 
-    const formatFileSize = (bytes) => {
-        if (!bytes) return 'N/A';
-        const mb = bytes / (1024 * 1024);
-        return mb.toFixed(2) + ' MB';
-    };
-
     return (
         <div className="media-player-container">
             <div className="media-player-header">
@@ -836,7 +818,7 @@ function AudioPlayer() {
                                                     <span className="audio-type">
                                                         {audio.isPersonal ? '🔒 Personal' : '🌐 Public'}
                                                     </span>
-                                                    <span className="audio-size">{formatFileSize(audio.fileSize)}</span>
+                                                    <span className="audio-size">{formatBytes(audio.fileSize)}</span>
                                                 </div>
                                             </div>
                                             <div className="media-item-actions">

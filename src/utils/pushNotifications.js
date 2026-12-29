@@ -1,4 +1,5 @@
 import { getApiUrls } from './apiUrls';
+import { authFetch } from './session';
 import devLog from './devLog';
 
 const { lexiconApiUrl } = getApiUrls();
@@ -31,10 +32,9 @@ export function getPushPermission() {
 
 async function saveSubscription(userId, subscription) {
     const subJson = subscription.toJSON();
-    const resp = await fetch(`${lexiconApiUrl}/api/push/subscribe`, {
+    const resp = await authFetch(`${lexiconApiUrl}/api/push/subscribe`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify({
             userId: userId,
             endpoint: subJson.endpoint,
@@ -59,7 +59,7 @@ export async function subscribeToPush(userId) {
     // Get VAPID public key from server
     let vapidPublicKey;
     try {
-        const resp = await fetch(`${lexiconApiUrl}/api/push/vapid-key`, { credentials: 'include' });
+        const resp = await authFetch(`${lexiconApiUrl}/api/push/vapid-key`);
         if (!resp.ok) {
             console.warn('Push not configured on server');
             return null;
@@ -110,10 +110,9 @@ export async function unsubscribeFromPush() {
     await subscription.unsubscribe();
 
     // Notify server
-    await fetch(`${lexiconApiUrl}/api/push/unsubscribe`, {
+    await authFetch(`${lexiconApiUrl}/api/push/unsubscribe`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify({ endpoint: subscription.endpoint })
     });
 
