@@ -49,6 +49,13 @@ const AppSelector = () => {
                   <span className="app-card__desc">{app.desc}</span>
                 </Link>
               ))}
+              {/* Shown when Lexicon lists the permission; the server checks it again on every call. */}
+              {hasPermission(user, 'MANAGE_LIGHTS') && (
+                <Link to="/lights" className="app-card">
+                  <span className="app-card__name">Lights</span>
+                  <span className="app-card__desc">The smart lights at home. Admins only.</span>
+                </Link>
+              )}
               {/* The voice chat is a separate site, opened by its own helper. */}
               <button type="button" className="app-card" onClick={() => navigateToVoice()}>
                 <span className="app-card__name">Voice</span>

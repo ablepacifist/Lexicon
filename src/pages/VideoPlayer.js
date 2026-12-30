@@ -7,6 +7,7 @@ import './PageStyles.css';
 import { NETWORK_ERROR } from '../utils/responseError';
 import devLog from '../utils/devLog';
 import fetchPlaylists from '../utils/fetchPlaylists';
+import useLightPlayback from '../hooks/useLightPlayback';
 import ModalFrame from '../components/ModalFrame';
 import pressable from '../utils/pressable';
 import formatBytes from '../utils/formatBytes';
@@ -43,6 +44,7 @@ function VideoPlayer() {
     const navigate = useNavigate();
 
     const { lexiconApiUrl } = getApiUrls();
+    useLightPlayback(videoRef, currentVideo?.id);
 
     useEffect(() => {
         // Wait until user is resolved by UserContext

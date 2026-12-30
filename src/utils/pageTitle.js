@@ -25,6 +25,7 @@ const TITLES = [
   ['/events/:eventId/polls/:pollId', 'Event Poll'],
   ['/app-selector', 'Apps'],
   ['/weather', 'Weather'],
+  ['/lights', 'Lights'],
   ['/profile', 'Profile'],
   ['/admin/users', 'Users and Storage'],
 

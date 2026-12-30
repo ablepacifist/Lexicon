@@ -9,6 +9,7 @@ import './PageStyles.css';
 import { NETWORK_ERROR } from '../utils/responseError';
 import devLog from '../utils/devLog';
 import fetchPlaylists from '../utils/fetchPlaylists';
+import useLightPlayback from '../hooks/useLightPlayback';
 import ModalFrame from '../components/ModalFrame';
 import pressable from '../utils/pressable';
 import formatBytes from '../utils/formatBytes';
@@ -51,6 +52,7 @@ function AudioPlayer() {
     const navigate = useNavigate();
 
     const { lexiconApiUrl } = getApiUrls();
+    useLightPlayback(audioRef, currentTrack?.id);
 
     // Auto-retry failed track when page regains visibility (Bluetooth reconnect, phone unlock)
     useEffect(() => {

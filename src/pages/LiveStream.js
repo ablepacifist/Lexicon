@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useContext, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { UserContext } from '../context/UserContext';
+import useLightPlayback from '../hooks/useLightPlayback';
 import { getApiUrls } from '../utils/apiUrls';
 import { authFetch } from '../utils/session';
 import '../styles/MediaPlayer.css';
@@ -33,6 +34,7 @@ function LiveStream({ channel }) {
     const [addingPlaylistId, setAddingPlaylistId] = useState(null);
 
     const mediaRef = useRef(null);
+    useLightPlayback(mediaRef, currentMedia?.id);
     const playerContainerRef = useRef(null);
     const eventSourceRef = useRef(null);
     const syncIntervalRef = useRef(null);
