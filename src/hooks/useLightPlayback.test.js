@@ -16,7 +16,7 @@ function Player({ mediaId }) {
 const page = (permissions, mediaId) => (
   <UserContext.Provider value={{ user: { id: 1, permissions } }}><Player mediaId={mediaId} /></UserContext.Provider>
 );
-const reports = () => reportPlayback.mock.calls.map(([{ device, ...report }]) => report);
+const reports = () => reportPlayback.mock.calls.map(([{ deviceId, deviceName, ...report }]) => report);
 
 beforeEach(() => {
   reportPlayback.mockClear();

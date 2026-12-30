@@ -6,6 +6,7 @@ import { getApiUrls } from '../utils/apiUrls';
 import { authFetch } from '../utils/session';
 import '../styles/MediaPlayer.css';
 import devLog from '../utils/devLog';
+import LightSyncButton from '../components/LightSyncButton';
 import ModalFrame from '../components/ModalFrame';
 
 function LiveStream({ channel }) {
@@ -556,6 +557,7 @@ function LiveStream({ channel }) {
                          connectionStatus === 'connecting' ? '🟡 Connecting...' :
                          '🔴 Disconnected'}
                     </span>
+                    <LightSyncButton />
                     <button className="back-button" onClick={() => navigate('/lexicon-dashboard')}>
                         Back to Dashboard
                     </button>

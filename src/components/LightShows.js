@@ -2,6 +2,7 @@ import React, { useId, useState } from 'react';
 import Dialog from './Dialog';
 import LightSlider from './LightSlider';
 import { fromHex, toHex } from '../utils/lightColors';
+import { thisBrowserId, thisBrowserName } from '../utils/thisBrowser';
 
 const ALL_LIGHTS = 'all';
 const MOST_COLORS = 12;
@@ -24,17 +25,31 @@ function sceneStripe({ colors, savedLights }) {
   return `linear-gradient(to right, ${stops.join(', ')})`;
 }
 
-function describeShow(show, scenes, gameConnected) {
+/** What the lights can sync to, this browser first. The server only knows this browser once it has played something. */
+function withThisBrowser(syncDevices) {
+  const id = thisBrowserId();
+  const known = syncDevices.find((device) => device.id === id) || { id, mode: 'PLAYBACK', available: true, playing: null };
+  return [{ ...known, name: 'This website' }, ...syncDevices.filter((device) => device.id !== id)];
+}
+
+function describeDevice({ mode, available, playing }) {
+  if (mode === 'GAME') return available ? 'Gaming PC: its screen and sound' : "Gaming PC, isn't connected";
+  return playing ? `Playing "${playing}"` : 'Nothing playing';
+}
+
+function describeShow(show, scenes, devices) {
   const where = show.groupName === ALL_LIGHTS ? 'all lights' : show.groupName;
-  if (show.mode === 'PLAYBACK') {
-    return show.following
-      ? `Following "${show.following}" on ${where}.`
-      : 'Waiting for music. Play a song or video in Lexicon, signed in with this account.';
-  }
-  if (show.mode === 'GAME') {
-    return gameConnected
-      ? `Following the game on ${where}.`
-      : "Waiting for the gaming PC. It isn't connected: check that it is on and its light helper is running.";
+  if (show.mode !== 'SCENE') {
+    const { name, available, playing } = devices.find(({ id }) => id === show.deviceId) || { name: 'the device' };
+    if (show.mode === 'GAME') {
+      return available
+        ? `Synced to the game on ${name}, on ${where}.`
+        : `Waiting for ${name}. It isn't connected: check that it is on and its light helper is running.`;
+    }
+    if (playing) return `Synced to "${playing}" on ${name}, on ${where}.`;
+    return show.deviceId === thisBrowserId()
+      ? 'Waiting for music. Open a song or video here or in another tab; the lights keep waiting for it.'
+      : `Waiting for ${name} to play something.`;
   }
   const scene = scenes.find(({ id }) => id === show.sceneId);
   return `${scene ? scene.name : 'A scene'} is moving on ${where}.`;
@@ -119,7 +134,7 @@ function SceneDialog({ scene, onSave, onDelete, onClose }) {
 }
 
 /**
- * Lights that move by themselves: scenes, music and games.
+ * Lights that move by themselves: synced to what a device plays, or in a scene.
  *
  * `actions` are { start, stop, apply, save, remove }; `save(sceneId, details)` throws when the server refuses, so the
  * dialog can stay open and say why.
@@ -127,9 +142,11 @@ function SceneDialog({ scene, onSave, onDelete, onClose }) {
 export default function LightShows({ home, actions }) {
   const titleId = useId();
   const groupId = useId();
+  const syncId = useId();
   const [chosenGroup, setChosenGroup] = useState(ALL_LIGHTS);
   const [editing, setEditing] = useState(null);
-  const { scenes, show, groups, gameConnected, lights } = home;
+  const { scenes, show, groups, lights } = home;
+  const devices = withThisBrowser(home.syncDevices);
   const groupName = show ? show.groupName : chosenGroup;
   const usable = lights.some((light) => light.reachable);
 
@@ -137,7 +154,10 @@ export default function LightShows({ home, actions }) {
     setChosenGroup(event.target.value);
     if (show) actions.start({ ...show, groupName: event.target.value });
   };
-  const follow = (mode) => () => (show?.mode === mode ? actions.stop() : actions.start({ mode, groupName }));
+  const isSynced = (device) => show?.deviceId === device.id;
+  const sync = ({ id, mode }) => actions.start({
+    mode, groupName, deviceId: id, deviceName: id === thisBrowserId() ? thisBrowserName() : undefined,
+  });
   const choose = (scene) => {
     if (!scene.colors) actions.apply(scene);
     else if (show?.mode === 'SCENE' && show.sceneId === scene.id) actions.stop();
@@ -156,12 +176,12 @@ export default function LightShows({ home, actions }) {
   return (
     <section className="lights-panel" aria-labelledby={titleId}>
       <div className="lights-panel__top">
-        <h2 id={titleId}>Scenes and sync</h2>
+        <h2 id={titleId}>Sync and scenes</h2>
         {show && <button type="button" className="lx-btn lx-btn--primary" onClick={actions.stop}>Stop</button>}
       </div>
 
       <p className="light-shows__status" role="status">
-        {show ? describeShow(show, scenes, gameConnected) : 'Choose something and the lights move by themselves.'}
+        {show ? describeShow(show, scenes, devices) : 'Choose something and the lights move by themselves.'}
       </p>
       {show && (
         <div className="light-controls">
@@ -188,16 +208,16 @@ export default function LightShows({ home, actions }) {
         </div>
       )}
 
-      <h3>Follow</h3>
-      <div className="light-shows__follow">
-        <button type="button" className="light-scene__choose" aria-pressed={show?.mode === 'PLAYBACK'} disabled={!usable} onClick={follow('PLAYBACK')}>
-          <strong>Music and video</strong>
-          <span>What you play in Lexicon</span>
-        </button>
-        <button type="button" className="light-scene__choose" aria-pressed={show?.mode === 'GAME'} disabled={!usable} onClick={follow('GAME')}>
-          <strong>Game</strong>
-          <span>{gameConnected ? 'The gaming PC is connected' : "The gaming PC isn't connected"}</span>
-        </button>
+      <h3 id={syncId}>Sync the lights to</h3>
+      <div className="light-shows__sync" role="group" aria-labelledby={syncId}>
+        {devices.map((device) => (
+          <button key={device.id} type="button" className="light-scene__choose" aria-pressed={isSynced(device)}
+                  disabled={!isSynced(device) && !(usable && device.available)}
+                  onClick={() => (isSynced(device) ? actions.stop() : sync(device))}>
+            <strong>{device.name}</strong>
+            <span>{describeDevice(device)}</span>
+          </button>
+        ))}
       </div>
 
       <h3>Scenes</h3>

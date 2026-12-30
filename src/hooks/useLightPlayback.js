@@ -2,13 +2,12 @@ import { useContext, useEffect } from 'react';
 import { UserContext } from '../context/UserContext';
 import { PERMISSION_MANAGE_LIGHTS, reportPlayback } from '../utils/lightsApi';
 import { hasPermission } from '../utils/sessionUser';
+import { thisBrowserId, thisBrowserName } from '../utils/thisBrowser';
 
 const REPORT_EVERY_MS = 10000;
-/** Tells this tab apart from the player's other tabs and phones. */
-const DEVICE = `web-${Math.random().toString(36).slice(2)}`;
 
 /**
- * Tells Lexicon what the <audio> or <video> in `mediaRef` is playing, so the lights can follow it. Only for players
+ * Tells Lexicon what the <audio> or <video> in `mediaRef` is playing, so the lights can sync to it. Only for players
  * who may manage the lights; nobody else sends anything.
  */
 export default function useLightPlayback(mediaRef, mediaId) {
@@ -22,7 +21,9 @@ export default function useLightPlayback(mediaRef, mediaId) {
     const report = (nowPlaying) => {
       if (!nowPlaying && !playing) return;
       playing = nowPlaying;
-      reportPlayback({ device: DEVICE, mediaId, positionSeconds: element.currentTime || 0, playing });
+      reportPlayback({
+        deviceId: thisBrowserId(), deviceName: thisBrowserName(), mediaId, positionSeconds: element.currentTime || 0, playing,
+      });
     };
     const started = () => report(true);
     const stopped = () => report(false);

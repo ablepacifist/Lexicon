@@ -29,10 +29,13 @@ async function request(path, method = 'GET', body = undefined) {
 }
 
 /**
- * { hubConnected, lights, groups, scenes, gameConnected, show }
+ * { hubConnected, lights, groups, scenes, syncDevices, show }
  *
  * A scene has either `colors` to move through or `savedLights`. `show` is what moves the lights now and is missing when
  * nothing does.
+ *
+ * Each of `syncDevices` is something the lights can sync to: { id, name, mode, available, playing }. `mode` is what
+ * startShow wants for it, and `playing` the title of what it plays, or null.
  */
 export const getLights = () => request('');
 
@@ -60,8 +63,9 @@ export const deleteScene = (sceneId) => request(`/scenes/${sceneId}`, 'DELETE');
 export const applyScene = (sceneId) => request(`/scenes/${sceneId}/apply`, 'POST');
 
 /**
- * Starts lights that move by themselves, or changes how they do. `mode` is SCENE, PLAYBACK or GAME; a brightness, speed
- * or timing that is left out is the usual one.
+ * Starts lights that move by themselves, or changes how they do. `mode` is SCENE with a `sceneId`, or the mode of a sync
+ * device with its `deviceId`. A browser that starts it for itself adds its `deviceName`. A brightness, speed or timing
+ * that is left out is the usual one.
  */
 export const startShow = (settings) => request('/show', 'PUT', settings);
 

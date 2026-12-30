@@ -40,6 +40,38 @@
     background: #1e1b4b;
 }
 
+.media-player-header {
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.media-player-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.light-sync-button {
+    min-height: 44px;
+    border: 1px solid #55556a;
+}
+
+.light-sync-button[aria-pressed='true'] {
+    border-color: #818cf8;
+    background: #26264a;
+}
+
+.light-sync-button:focus-visible {
+    outline: 3px solid #c7d2fe;
+    outline-offset: 2px;
+}
+
+.light-sync-error {
+    color: #fca5a5;
+    font-size: 0.85rem;
+}
+
 /* ---- 2-column on desktop, stacked on mobile ---- */
 .media-player-layout {
     display: flex;

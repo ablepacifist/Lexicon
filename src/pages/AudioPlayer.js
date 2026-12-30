@@ -10,6 +10,7 @@ import { NETWORK_ERROR } from '../utils/responseError';
 import devLog from '../utils/devLog';
 import fetchPlaylists from '../utils/fetchPlaylists';
 import useLightPlayback from '../hooks/useLightPlayback';
+import LightSyncButton from '../components/LightSyncButton';
 import ModalFrame from '../components/ModalFrame';
 import pressable from '../utils/pressable';
 import formatBytes from '../utils/formatBytes';
@@ -583,9 +584,12 @@ function AudioPlayer() {
         <div className="media-player-container">
             <div className="media-player-header">
                 <h1>Audio Player</h1>
-                <button onClick={() => navigate('/lexicon-dashboard')} className="back-button">
-                    Back to Dashboard
-                </button>
+                <div className="media-player-actions">
+                    <LightSyncButton />
+                    <button onClick={() => navigate('/lexicon-dashboard')} className="back-button">
+                        Back to Dashboard
+                    </button>
+                </div>
             </div>
 
             {error && <div className="error-message">{error}</div>}

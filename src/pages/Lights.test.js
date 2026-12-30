@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import Lights from './Lights';
 import { UserContext } from '../context/UserContext';
+import { thisBrowserId, thisBrowserName } from '../utils/thisBrowser';
 
 jest.mock('../components/Navbar', () => () => null);
 jest.mock('../utils/apiUrls', () => ({ getApiUrls: () => ({ lexiconApiUrl: 'https://api.example.com' }) }));
@@ -28,8 +29,11 @@ const COLORS = [{ hue: 0, saturation: 100, brightness: 100 }, { hue: 240, satura
 const SUNSET = { id: 5, name: 'Sunset', colors: COLORS, secondsPerColor: 10, savedLights: null };
 const EVENING = { id: 6, name: 'Evening', colors: null, secondsPerColor: null, savedLights: { 1: state({ hue: 30, saturation: 90 }), 2: state({}) } };
 const show = (values) => ({
-  mode: 'SCENE', sceneId: 5, groupName: 'all', brightness: 100, secondsPerColor: 10, timingMillis: 0, following: null, ...values,
+  mode: 'SCENE', sceneId: 5, deviceId: null, groupName: 'all', brightness: 100, secondsPerColor: 10, timingMillis: 0, ...values,
 });
+
+const LEXI = { id: 'lexi', name: 'Lexi Pi', mode: 'PLAYBACK', available: true, playing: null };
+const ALISON = { id: 'game-alison', name: 'Alison', mode: 'GAME', available: false, playing: null };
 
 let home;
 let requests;
@@ -37,7 +41,7 @@ let answers;
 
 /** Answers like Lexicon's /api/lights; `answers` replaces the answer to one "METHOD /path". */
 function installServer() {
-  home = { hubConnected: true, lights: [LAMP, HALL, PORCH], groups: ['Office'], scenes: [SUNSET, EVENING], gameConnected: false };
+  home = { hubConnected: true, lights: [LAMP, HALL, PORCH], groups: ['Office'], scenes: [SUNSET, EVENING], syncDevices: [LEXI, ALISON] };
   requests = [];
   answers = {};
   global.fetch = jest.fn(async (url, init = {}) => {
@@ -221,7 +225,7 @@ test('adding a light opens the hub for new bulbs', async () => {
   expect(await screen.findByText(/Switch the new bulb on near the Pi\./)).toBeInTheDocument();
 });
 
-const PANEL = ['region', { name: 'Scenes and sync' }];
+const PANEL = ['region', { name: 'Sync and scenes' }];
 const panel = () => within(screen.getByRole(...PANEL));
 const sceneDialog = () => within(screen.getByRole('dialog'));
 const sent = (key) => requests.filter((request) => request.key === key).map((request) => request.body);
@@ -253,26 +257,46 @@ test('speed changes while the scene keeps running', async () => {
   await screen.findByRole(...PANEL);
   fireEvent.change(panel().getByLabelText('Time per color'), { target: { value: '3' } });
   await waitFor(() => expect(sent('PUT /show')).toEqual([
-    { mode: 'SCENE', sceneId: 5, groupName: 'all', brightness: 70, secondsPerColor: 3, timingMillis: 0 },
+    { mode: 'SCENE', sceneId: 5, deviceId: null, groupName: 'all', brightness: 70, secondsPerColor: 3, timingMillis: 0 },
   ]));
 });
 
-test('music and game sync say what they follow or what they wait for', async () => {
+const syncTo = (name) => within(panel().getByRole('group', { name: 'Sync the lights to' })).getByRole('button', { name });
+
+test('the lights sync to the chosen device and say what they follow', async () => {
   renderAs(admin);
   await screen.findByRole(...PANEL);
-  fireEvent.click(panel().getByRole('button', { name: /^Music and video/ }));
-  await waitFor(() => expect(sent('PUT /show')).toEqual([{ mode: 'PLAYBACK', groupName: 'all' }]));
+  expect(syncTo(/^This website/)).toHaveTextContent('Nothing playing');
+  expect(syncTo(/^Alison/)).toBeDisabled();
+  fireEvent.click(syncTo(/^Lexi Pi/));
+  await waitFor(() => expect(sent('PUT /show')).toEqual([{ mode: 'PLAYBACK', groupName: 'all', deviceId: 'lexi' }]));
 
   const update = (values) => FakeEventSource.opened[0].send({ ...home, ...values });
-  update({ show: show({ mode: 'PLAYBACK', sceneId: null }) });
-  expect(panel().getByText(/^Waiting for music/)).toBeInTheDocument();
-  update({ show: show({ mode: 'PLAYBACK', sceneId: null, following: 'A song' }) });
-  expect(panel().getByText('Following "A song" on all lights.')).toBeInTheDocument();
+  const following = (deviceId, mode = 'PLAYBACK') => show({ mode, sceneId: null, deviceId });
+  update({ show: following('lexi') });
+  expect(panel().getByText('Waiting for Lexi Pi to play something.')).toBeInTheDocument();
+  update({ show: following('lexi'), syncDevices: [{ ...LEXI, playing: 'A song' }, ALISON] });
+  expect(panel().getByText('Synced to "A song" on Lexi Pi, on all lights.')).toBeInTheDocument();
   expect(panel().getByLabelText('Timing')).toHaveAttribute('aria-valuetext', 'Normal');
-  update({ show: show({ mode: 'GAME', sceneId: null }) });
-  expect(panel().getByText(/^Waiting for the gaming PC/)).toBeInTheDocument();
-  update({ gameConnected: true, show: show({ mode: 'GAME', sceneId: null }) });
-  expect(panel().getByText('Following the game on all lights.')).toBeInTheDocument();
+  fireEvent.click(syncTo(/^Lexi Pi/));
+  await waitFor(() => expect(sent('DELETE /show')).toHaveLength(1));
+
+  update({ show: following('game-alison', 'GAME') });
+  expect(panel().getByText(/^Waiting for Alison/)).toBeInTheDocument();
+  update({ show: following('game-alison', 'GAME'), syncDevices: [LEXI, { ...ALISON, available: true }] });
+  expect(panel().getByText('Synced to the game on Alison, on all lights.')).toBeInTheDocument();
+});
+
+test('this website is offered once, by that name, also before it played anything', async () => {
+  home.syncDevices = [LEXI, { ...LEXI, id: thisBrowserId(), name: 'Chrome on Windows', playing: 'A film' }];
+  renderAs(admin);
+  await screen.findByRole(...PANEL);
+  expect(syncTo(/^This website/)).toHaveTextContent('Playing "A film"');
+  expect(panel().queryByText('Chrome on Windows')).not.toBeInTheDocument();
+  fireEvent.click(syncTo(/^This website/));
+  await waitFor(() => expect(sent('PUT /show')).toEqual([
+    { mode: 'PLAYBACK', groupName: 'all', deviceId: thisBrowserId(), deviceName: thisBrowserName() },
+  ]));
 });
 
 test('a new moving scene is saved with its colors and speed', async () => {

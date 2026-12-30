@@ -341,8 +341,7 @@ function LightsPanel() {
     load();
   };
   const showActions = {
-    start: ({ mode, sceneId, groupName, brightness, secondsPerColor, timingMillis }) =>
-      send(() => startShow({ mode, sceneId, groupName, brightness, secondsPerColor, timingMillis })),
+    start: (settings) => send(() => startShow(settings)),
     stop: () => send(stopShow),
     apply: (scene) => send(() => applyScene(scene.id)),
     save: async (sceneId, details) => {

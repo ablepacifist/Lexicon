@@ -87,7 +87,7 @@
 .lights-panel h3 { margin: 1.5rem 0 0.6rem; font-size: 1rem; }
 .light-shows__status { color: #d5d5e0; line-height: 1.5; margin: 0 0 1rem; }
 .light-shows__group { max-width: 20rem; margin-top: 1rem; }
-.light-shows__follow,
+.light-shows__sync,
 .light-scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 0.75rem; }
 .light-scenes { list-style: none; margin: 0; padding: 0; }
 .light-scene { position: relative; }
@@ -108,7 +108,7 @@
   cursor: pointer;
 }
 .light-scene__choose strong { overflow-wrap: anywhere; }
-.light-scene__choose span { color: #a0a0b0; font-size: 0.85rem; }
+.light-scene__choose span { overflow-wrap: anywhere; color: #a0a0b0; font-size: 0.85rem; }
 .light-scene__choose:hover:not(:disabled) { border-color: #55556a; }
 .light-scene__choose[aria-pressed='true'] { border-color: #818cf8; background: #26264a; }
 .light-scene__choose:focus-visible { outline: 3px solid #c7d2fe; outline-offset: 2px; }
