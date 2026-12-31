@@ -71,8 +71,27 @@ const renderAs = (user) => render(
     <MemoryRouter><Lights /></MemoryRouter>
   </UserContext.Provider>,
 );
-const card = (id) => within(screen.getByTestId(`light-${id}`));
+const row = (id) => within(screen.getByTestId(`light-${id}`));
+const dialog = () => within(screen.getByRole('dialog'));
+/** Presses something on the `screen`, or only within one part of it. */
+// eslint-disable-next-line testing-library/prefer-screen-queries
+const press = (part, role, name) => fireEvent.click(part.getByRole(role, { name }));
+const sent = (key) => requests.filter((request) => request.key === key).map((request) => request.body);
 const changes = () => requests.filter((request) => request.key.startsWith('PUT'));
+const running = () => within(screen.getByRole('region', { name: 'Running now' }));
+const update = (values) => FakeEventSource.opened[0].send({ ...home, ...values });
+
+/** Opens the page as an admin, on one of its tabs. */
+async function openPage(tab = 'Lights') {
+  const view = renderAs(admin);
+  fireEvent.click(await screen.findByRole('tab', { name: tab }));
+  return view;
+}
+/** Opens what one light can do. */
+function openLight(id) {
+  fireEvent.click(row(id).getAllByRole('button')[0]);
+  return dialog();
+}
 
 beforeEach(() => {
   FakeEventSource.opened = [];
@@ -92,46 +111,67 @@ test('a player who is not an admin sees no controls and nothing is asked', () =>
   expect(FakeEventSource.opened).toHaveLength(0);
 });
 
+test('the page shows one tab at a time', async () => {
+  await openPage();
+  expect(screen.getByTestId('light-1')).toBeInTheDocument();
+  expect(screen.queryByText('Sunset')).not.toBeInTheDocument();
+  expect(screen.queryByText('Lexi Pi')).not.toBeInTheDocument();
+  press(screen, 'tab', 'Scenes');
+  expect(screen.getByText('Sunset')).toBeInTheDocument();
+  expect(screen.queryByTestId('light-1')).not.toBeInTheDocument();
+});
+
+test('a row says how its light is, with the lights out of reach last', async () => {
+  home.lights = [PORCH, LAMP, HALL];
+  await openPage();
+  expect(row(1).getByText('On, 60% · Office')).toBeInTheDocument();
+  expect(row(2).getByText('Off')).toBeInTheDocument();
+  expect(row(3).getByText('Not reachable')).toBeInTheDocument();
+  expect(row(3).getByRole('switch')).toBeDisabled();
+  expect(screen.getAllByRole('listitem').map((item) => item.dataset.testid)).toEqual(['light-1', 'light-2', 'light-3']);
+});
+
 test('each light offers only what it can do', async () => {
-  renderAs(admin);
-  await screen.findByTestId('light-1');
-  expect(card(1).getByText('On, 60%')).toBeInTheDocument();
-  expect(card(1).getByLabelText('Color')).toHaveValue('240');
-  expect(card(2).getByText('Off')).toBeInTheDocument();
-  expect(card(2).queryByLabelText('Color')).not.toBeInTheDocument();
-  expect(card(2).queryByLabelText('White')).not.toBeInTheDocument();
-  expect(card(3).getByText('Not reachable')).toBeInTheDocument();
-  expect(card(3).getByRole('switch')).toBeDisabled();
-  expect(card(3).getByLabelText('Brightness')).toBeDisabled();
+  await openPage();
+  expect(openLight(1).getByLabelText('Color')).toHaveValue('240');
+  expect(dialog().queryByLabelText('Warm to cool')).not.toBeInTheDocument();
+  press(dialog(), 'button', 'White');
+  expect(dialog().getByLabelText('Warm to cool')).toBeInTheDocument();
+  expect(dialog().queryByLabelText('Color')).not.toBeInTheDocument();
+  press(dialog(), 'button', 'Done');
+
+  expect(openLight(2).getByText("This bulb can't show colors.")).toBeInTheDocument();
+  expect(dialog().queryByLabelText('Color')).not.toBeInTheDocument();
+  expect(dialog().queryByLabelText('Warm to cool')).not.toBeInTheDocument();
+  press(dialog(), 'button', 'Done');
+
+  expect(openLight(3).getByLabelText('Brightness')).toBeDisabled();
 });
 
 test('a switch shows the change at once and sends it', async () => {
-  renderAs(admin);
-  await screen.findByTestId('light-2');
-  fireEvent.click(card(2).getByRole('switch', { name: 'Hall' }));
-  expect(card(2).getByRole('switch')).toBeChecked();
+  await openPage();
+  press(row(2), 'switch', 'Hall');
+  expect(row(2).getByRole('switch')).toBeChecked();
   await waitFor(() => expect(changes()).toEqual([{ key: 'PUT /devices/2/state', body: { on: true } }]));
 });
 
 test('dragging a slider sends one change, and turns the light on', async () => {
-  renderAs(admin);
-  await screen.findByTestId('light-2');
+  await openPage();
   jest.useFakeTimers();
-  const slider = card(2).getByLabelText('Brightness');
+  const slider = openLight(2).getByLabelText('Brightness');
   [50, 40, 30].forEach((value) => fireEvent.change(slider, { target: { value } }));
   expect(slider).toHaveValue('30');
   expect(changes()).toEqual([]);
   await act(async () => { jest.advanceTimersByTime(300); });
   expect(changes()).toEqual([{ key: 'PUT /devices/2/state', body: { brightness: 30, on: true } }]);
-  expect(card(2).getByText('On, 30%')).toBeInTheDocument();
+  expect(row(2).getByText('On, 30%')).toBeInTheDocument();
 });
 
 test('a color picked just before is kept when its strength changes', async () => {
-  renderAs(admin);
-  await screen.findByTestId('light-1');
+  await openPage();
   jest.useFakeTimers();
-  fireEvent.click(card(1).getByRole('button', { name: 'Green' }));
-  fireEvent.change(card(1).getByLabelText('Color strength'), { target: { value: 40 } });
+  press(openLight(1), 'button', 'Green');
+  fireEvent.change(dialog().getByLabelText('Color strength'), { target: { value: 40 } });
   await act(async () => { jest.advanceTimersByTime(300); });
   expect(changes().map((request) => request.body)).toEqual([
     { hue: 120, saturation: 100, on: true },
@@ -141,48 +181,54 @@ test('a color picked just before is kept when its strength changes', async () =>
 
 test('all lights and a group are changed with one request each', async () => {
   answers['PUT /groups/all/state'] = { body: { success: true, message: 'OK', skipped: ['Porch'] } };
-  renderAs(admin);
-  const all = within(await screen.findByRole('region', { name: 'All lights' }));
-  expect(all.getByText('Color changes only Lamp.')).toBeInTheDocument();
-  fireEvent.click(all.getByRole('button', { name: 'Off' }));
+  await openPage();
+  expect(screen.getByText('1 of 3 on')).toBeInTheDocument();
+  press(screen, 'switch', 'All lights');
   expect(await screen.findByText('Not reachable: Porch.')).toBeInTheDocument();
-  expect(card(1).getByRole('switch')).not.toBeChecked();
+  expect(row(1).getByRole('switch')).not.toBeChecked();
 
-  fireEvent.click(within(screen.getByRole('region', { name: 'Office' })).getByRole('button', { name: 'On' }));
-  await waitFor(() => expect(changes()).toEqual([
-    { key: 'PUT /groups/all/state', body: { on: false } },
-    { key: 'PUT /groups/Office/state', body: { on: true } },
-  ]));
+  press(screen, 'button', 'Office');
+  expect(screen.queryByTestId('light-2')).not.toBeInTheDocument();
+  expect(row(1).getByRole('switch')).toBeInTheDocument();
+  await waitFor(() => expect(changes()).toEqual([{ key: 'PUT /groups/all/state', body: { on: false } }]));
+});
+
+test('a group of several lights has its own switch', async () => {
+  home.lights = [LAMP, { ...HALL, groupName: 'Office' }, PORCH];
+  await openPage();
+  press(screen, 'button', 'Office');
+  expect(screen.getByText('1 of 2 on')).toBeInTheDocument();
+  press(screen, 'switch', 'Office');
+  await waitFor(() => expect(changes()).toEqual([{ key: 'PUT /groups/Office/state', body: { on: false } }]));
 });
 
 test('coloring every light leaves white-only bulbs alone, without a warning', async () => {
   answers['PUT /groups/all/state'] = { body: { success: true, message: 'OK', skipped: ['Hall', 'Porch'] } };
-  renderAs(admin);
-  const all = within(await screen.findByRole('region', { name: 'All lights' }));
-  fireEvent.click(all.getByRole('button', { name: 'Red' }));
+  await openPage();
+  press(within(screen.getByRole('region', { name: 'All lights' })), 'button', 'Color');
+  expect(dialog().getByText('Color changes only Lamp.')).toBeInTheDocument();
+  press(dialog(), 'button', 'Red');
   await waitFor(() => expect(changes()).toEqual([{ key: 'PUT /groups/all/state', body: { hue: 0, saturation: 100 } }]));
-  expect(card(1).getByLabelText('Color')).toHaveValue('0');
-  expect(card(2).getByText('Off')).toBeInTheDocument();
+  expect(dialog().getByLabelText('Color')).toHaveValue('0');
+  expect(row(2).getByText('Off')).toBeInTheDocument();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
 test('a refused change says why and shows the real state again', async () => {
   answers['PUT /devices/1/state'] = { status: 503, body: { success: false, message: 'The light hub on the Pi is not connected.' } };
-  renderAs(admin);
-  await screen.findByTestId('light-1');
-  fireEvent.click(card(1).getByRole('switch'));
+  await openPage();
+  press(row(1), 'switch', 'Lamp');
   expect(await screen.findByText('The light hub on the Pi is not connected.')).toBeInTheDocument();
-  await waitFor(() => expect(card(1).getByRole('switch')).toBeChecked());
+  await waitFor(() => expect(row(1).getByRole('switch')).toBeChecked());
 });
 
 test('changes made elsewhere arrive by themselves, and the stream closes with the page', async () => {
-  const { unmount } = renderAs(admin);
-  await screen.findByTestId('light-1');
+  const { unmount } = await openPage();
   const [stream] = FakeEventSource.opened;
   expect(stream.url).toBe(`${API}/updates`);
-  stream.send({ ...home, lights: [{ ...LAMP, state: state({ on: false }) }] });
-  expect(card(1).getByText('Off')).toBeInTheDocument();
-  stream.send({ ...home, hubConnected: false });
+  update({ lights: [{ ...LAMP, state: state({ on: false }) }] });
+  expect(row(1).getByText('Off · Office')).toBeInTheDocument();
+  update({ hubConnected: false });
   expect(screen.getByRole('alert')).toHaveTextContent('hub on the Pi is not connected');
   unmount();
   expect(stream.close).toHaveBeenCalled();
@@ -190,109 +236,109 @@ test('changes made elsewhere arrive by themselves, and the stream closes with th
 
 test('a light can be renamed and grouped, and a refusal stays in the dialog', async () => {
   answers['PUT /devices/2'] = { status: 400, body: { success: false, message: 'Choose another group name.' } };
-  renderAs(admin);
-  await screen.findByTestId('light-2');
-  fireEvent.click(card(2).getByRole('button', { name: 'Edit Hall' }));
-  const dialog = within(screen.getByRole('dialog'));
-  fireEvent.change(sceneDialog().getByLabelText('Name'), { target: { value: 'Stairs' } });
-  fireEvent.change(sceneDialog().getByLabelText(/Group/), { target: { value: 'all' } });
-  fireEvent.click(sceneDialog().getByRole('button', { name: 'Save' }));
-  expect(await dialog.findByText('Choose another group name.')).toBeInTheDocument();
+  await openPage();
+  press(openLight(2), 'button', 'Name and group');
+  fireEvent.change(dialog().getByLabelText('Name'), { target: { value: 'Stairs' } });
+  fireEvent.change(dialog().getByLabelText(/Group/), { target: { value: 'all' } });
+  press(dialog(), 'button', 'Save');
+  expect(await dialog().findByText('Choose another group name.')).toBeInTheDocument();
 
   delete answers['PUT /devices/2'];
-  fireEvent.change(sceneDialog().getByLabelText(/Group/), { target: { value: 'Upstairs' } });
-  fireEvent.click(sceneDialog().getByRole('button', { name: 'Save' }));
+  fireEvent.change(dialog().getByLabelText(/Group/), { target: { value: 'Upstairs' } });
+  press(dialog(), 'button', 'Save');
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(changes().pop()).toEqual({ key: 'PUT /devices/2', body: { name: 'Stairs', groupName: 'Upstairs' } });
 });
 
 test('removing a light asks first', async () => {
-  renderAs(admin);
-  await screen.findByTestId('light-2');
-  fireEvent.click(card(2).getByRole('button', { name: 'Edit Hall' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Remove light' }));
+  await openPage();
+  press(openLight(2), 'button', 'Name and group');
+  press(dialog(), 'button', 'Remove light');
   expect(await screen.findByText('Remove Hall?')).toBeInTheDocument();
   expect(requests.some((request) => request.key.startsWith('DELETE'))).toBe(false);
-  fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  press(screen, 'button', 'Remove');
   expect(await screen.findByText('Hall was removed.')).toBeInTheDocument();
   expect(requests.some((request) => request.key === 'DELETE /devices/2')).toBe(true);
 });
 
-test('adding a light opens the hub for new bulbs', async () => {
+test('adding a light opens the hub for new bulbs, also when there are no lights yet', async () => {
   answers['POST /pairing'] = { body: { success: true, message: 'Switch the new bulb on near the Pi.', seconds: 240 } };
+  home = { ...home, lights: [], groups: [] };
   renderAs(admin);
   fireEvent.click(await screen.findByRole('button', { name: 'Add a light' }));
   expect(await screen.findByText(/Switch the new bulb on near the Pi\./)).toBeInTheDocument();
-});
-
-const PANEL = ['region', { name: 'Sync and scenes' }];
-const panel = () => within(screen.getByRole(...PANEL));
-const sceneDialog = () => within(screen.getByRole('dialog'));
-const sent = (key) => requests.filter((request) => request.key === key).map((request) => request.body);
-
-test('a white bulb says why it has no colors', async () => {
-  renderAs(admin);
-  await screen.findByTestId('light-2');
-  expect(card(2).getByText(/can't show colors/)).toBeInTheDocument();
-  expect(card(1).queryByText(/can't show colors/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('tab')).not.toBeInTheDocument();
 });
 
 test('a scene starts with one press, for the chosen lights, and stops with another', async () => {
-  renderAs(admin);
-  await screen.findByRole(...PANEL);
-  fireEvent.change(panel().getByLabelText('Which lights'), { target: { value: 'Office' } });
-  fireEvent.click(panel().getByRole('button', { name: /^Sunset/ }));
+  await openPage('Scenes');
+  press(screen, 'button', 'Office');
+  press(screen, 'button', 'Sunset');
   await waitFor(() => expect(sent('PUT /show')).toEqual([{ mode: 'SCENE', sceneId: 5, groupName: 'Office' }]));
 
-  FakeEventSource.opened[0].send({ ...home, show: show({ groupName: 'Office' }) });
-  expect(panel().getByText('Sunset is moving on Office.')).toBeInTheDocument();
-  expect(panel().getByRole('button', { name: /^Sunset/ })).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.click(panel().getByRole('button', { name: /^Sunset/ }));
+  update({ show: show({ groupName: 'Office' }) });
+  expect(running().getByText('Moving on Office')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Sunset' })).toHaveAttribute('aria-pressed', 'true');
+  press(screen, 'button', 'Sunset');
   await waitFor(() => expect(sent('DELETE /show')).toHaveLength(1));
 });
 
-test('speed changes while the scene keeps running', async () => {
-  home.show = show({ brightness: 70 });
-  renderAs(admin);
-  await screen.findByRole(...PANEL);
-  fireEvent.change(panel().getByLabelText('Time per color'), { target: { value: '3' } });
-  await waitFor(() => expect(sent('PUT /show')).toEqual([
-    { mode: 'SCENE', sceneId: 5, deviceId: null, groupName: 'all', brightness: 70, secondsPerColor: 3, timingMillis: 0 },
-  ]));
+test('a scene that runs for one group starts for all lights when they are chosen', async () => {
+  home.show = show({ groupName: 'Office' });
+  await openPage('Scenes');
+  expect(screen.getByRole('button', { name: 'Sunset' })).toHaveAttribute('aria-pressed', 'false');
+  press(screen, 'button', 'Sunset');
+  await waitFor(() => expect(sent('PUT /show')).toEqual([{ mode: 'SCENE', sceneId: 5, groupName: 'all' }]));
+  expect(sent('DELETE /show')).toEqual([]);
 });
 
-const syncTo = (name) => within(panel().getByRole('group', { name: 'Sync the lights to' })).getByRole('button', { name });
+test('what runs can be dimmed and stopped on every tab, and its speed changed with the scenes', async () => {
+  home.show = show({ brightness: 70 });
+  await openPage();
+  // The brightness of the lights themselves would end the scene
+  expect(screen.getAllByLabelText('Brightness')).toHaveLength(1);
+  fireEvent.change(running().getByLabelText('Brightness'), { target: { value: '50' } });
+  const settings = { mode: 'SCENE', sceneId: 5, deviceId: null, groupName: 'all', timingMillis: 0 };
+  await waitFor(() => expect(sent('PUT /show')).toEqual([{ ...settings, brightness: 50, secondsPerColor: 10 }]));
+
+  press(screen, 'tab', 'Scenes');
+  fireEvent.change(screen.getByLabelText('Time per color'), { target: { value: '3' } });
+  await waitFor(() => expect(sent('PUT /show').pop()).toEqual({ ...settings, brightness: 70, secondsPerColor: 3 }));
+  press(running(), 'button', 'Stop');
+  await waitFor(() => expect(sent('DELETE /show')).toHaveLength(1));
+});
+
+const syncTo = (name) => within(screen.getByRole('group', { name: 'Sync the lights to' })).getByRole('button', { name });
 
 test('the lights sync to the chosen device and say what they follow', async () => {
-  renderAs(admin);
-  await screen.findByRole(...PANEL);
+  await openPage('Sync');
   expect(syncTo(/^This website/)).toHaveTextContent('Nothing playing');
   expect(syncTo(/^Alison/)).toBeDisabled();
+  expect(screen.queryByLabelText('Timing')).not.toBeInTheDocument();
   fireEvent.click(syncTo(/^Lexi Pi/));
   await waitFor(() => expect(sent('PUT /show')).toEqual([{ mode: 'PLAYBACK', groupName: 'all', deviceId: 'lexi' }]));
 
-  const update = (values) => FakeEventSource.opened[0].send({ ...home, ...values });
   const following = (deviceId, mode = 'PLAYBACK') => show({ mode, sceneId: null, deviceId });
   update({ show: following('lexi') });
-  expect(panel().getByText('Waiting for Lexi Pi to play something.')).toBeInTheDocument();
+  expect(running().getByText('Synced to Lexi Pi')).toBeInTheDocument();
+  expect(running().getByText('Waiting for it to play something.')).toBeInTheDocument();
   update({ show: following('lexi'), syncDevices: [{ ...LEXI, playing: 'A song' }, ALISON] });
-  expect(panel().getByText('Synced to "A song" on Lexi Pi, on all lights.')).toBeInTheDocument();
-  expect(panel().getByLabelText('Timing')).toHaveAttribute('aria-valuetext', 'Normal');
+  expect(running().getByText('Playing "A song" on all lights')).toBeInTheDocument();
+  expect(screen.getByLabelText('Timing')).toHaveAttribute('aria-valuetext', 'Normal');
   fireEvent.click(syncTo(/^Lexi Pi/));
   await waitFor(() => expect(sent('DELETE /show')).toHaveLength(1));
 
   update({ show: following('game-alison', 'GAME') });
-  expect(panel().getByText(/^Waiting for Alison/)).toBeInTheDocument();
+  expect(running().getByText(/^Waiting: it isn't connected/)).toBeInTheDocument();
   update({ show: following('game-alison', 'GAME'), syncDevices: [LEXI, { ...ALISON, available: true }] });
-  expect(panel().getByText('Synced to the game on Alison, on all lights.')).toBeInTheDocument();
+  expect(running().getByText('Following the game on all lights')).toBeInTheDocument();
 });
 
 test('this website is offered once, by that name, also before it played anything', async () => {
   home.syncDevices = [LEXI, { ...LEXI, id: thisBrowserId(), name: 'Chrome on Windows', playing: 'A film' }];
-  renderAs(admin);
-  await screen.findByRole(...PANEL);
+  await openPage('Sync');
   expect(syncTo(/^This website/)).toHaveTextContent('Playing "A film"');
-  expect(panel().queryByText('Chrome on Windows')).not.toBeInTheDocument();
+  expect(screen.queryByText('Chrome on Windows')).not.toBeInTheDocument();
   fireEvent.click(syncTo(/^This website/));
   await waitFor(() => expect(sent('PUT /show')).toEqual([
     { mode: 'PLAYBACK', groupName: 'all', deviceId: thisBrowserId(), deviceName: thisBrowserName() },
@@ -300,15 +346,13 @@ test('this website is offered once, by that name, also before it played anything
 });
 
 test('a new moving scene is saved with its colors and speed', async () => {
-  renderAs(admin);
-  await screen.findByRole(...PANEL);
-  fireEvent.click(panel().getByRole('button', { name: 'New moving scene' }));
-  expect(screen.getByRole('dialog', { name: 'New scene' })).toBeInTheDocument();
-  fireEvent.change(sceneDialog().getByLabelText('Name'), { target: { value: 'Lava' } });
-  fireEvent.change(sceneDialog().getByLabelText('Color 2'), { target: { value: '#ff8000' } });
-  fireEvent.click(sceneDialog().getByRole('button', { name: 'Add a color' }));
-  fireEvent.click(sceneDialog().getByRole('button', { name: 'Remove color 1' }));
-  fireEvent.click(sceneDialog().getByRole('button', { name: 'Save' }));
+  await openPage('Scenes');
+  press(screen, 'button', 'New scene');
+  fireEvent.change(dialog().getByLabelText('Name'), { target: { value: 'Lava' } });
+  fireEvent.change(dialog().getByLabelText('Color 2'), { target: { value: '#ff8000' } });
+  press(dialog(), 'button', 'Add a color');
+  press(dialog(), 'button', 'Remove color 1');
+  press(dialog(), 'button', 'Save');
   const orange = { hue: 30, saturation: 100, brightness: 100 };
   await waitFor(() => expect(sent('POST /scenes')).toEqual([{ name: 'Lava', colors: [orange, orange], secondsPerColor: 5 }]));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -316,27 +360,38 @@ test('a new moving scene is saved with its colors and speed', async () => {
 
 test('a refused scene keeps the dialog open and says why', async () => {
   answers['PUT /scenes/5'] = { status: 400, body: { success: false, message: 'Choose 2 to 12 colors.' } };
-  renderAs(admin);
-  await screen.findByRole(...PANEL);
-  fireEvent.click(panel().getByRole('button', { name: 'Edit Sunset' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await openPage('Scenes');
+  press(screen, 'button', 'Edit scenes');
+  press(screen, 'button', 'Edit Sunset');
+  press(dialog(), 'button', 'Save');
   expect(await screen.findByText('Choose 2 to 12 colors.')).toBeInTheDocument();
   expect(screen.getByRole('dialog', { name: 'Edit Sunset' })).toBeInTheDocument();
+  expect(sent('PUT /show')).toEqual([]);
 });
 
 test('the current look can be saved, brought back and deleted', async () => {
-  renderAs(admin);
-  await screen.findByRole(...PANEL);
-  fireEvent.click(panel().getByRole('button', { name: 'Save how the lights are now' }));
-  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Movie night' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await openPage('Scenes');
+  press(screen, 'button', 'New scene');
+  press(dialog(), 'button', 'The lights as they are now');
+  fireEvent.change(dialog().getByLabelText('Name'), { target: { value: 'Movie night' } });
+  press(dialog(), 'button', 'Save');
   await waitFor(() => expect(sent('POST /scenes')).toEqual([{ name: 'Movie night' }]));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-  fireEvent.click(panel().getByRole('button', { name: /^Evening/ }));
+  press(screen, 'button', 'Evening');
   await waitFor(() => expect(sent('POST /scenes/6/apply')).toHaveLength(1));
 
-  fireEvent.click(panel().getByRole('button', { name: 'Edit Evening' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Delete scene' }));
+  press(screen, 'button', 'Edit scenes');
+  press(screen, 'button', 'Edit Evening');
+  press(dialog(), 'button', 'Delete scene');
   fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
   await waitFor(() => expect(sent('DELETE /scenes/6')).toHaveLength(1));
+});
+
+test('the lights as they are now can only be saved while nothing moves them', async () => {
+  home.show = show();
+  await openPage('Scenes');
+  press(screen, 'button', 'New scene');
+  expect(dialog().getByRole('button', { name: 'The lights as they are now' })).toBeDisabled();
+  expect(dialog().getByText(/stop what is running first/)).toBeInTheDocument();
 });

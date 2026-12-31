@@ -1,5 +1,19 @@
 // Colors as the lights know them: hue 0-360, saturation and brightness 1-100.
 
+export const WARMEST_KELVIN = 2500;
+export const COOLEST_KELVIN = 6500;
+
+export const isOn = (light) => light.reachable && light.state.on === true;
+
+export const cssColor = (hue, saturation) => `hsl(${hue}, 100%, ${100 - saturation / 2}%)`;
+
+/** The color of a light that is on. */
+export function shownColor({ hue, saturation, colorTemperatureKelvin }) {
+  if (hue !== null) return cssColor(hue, saturation);
+  const coolness = ((colorTemperatureKelvin || WARMEST_KELVIN) - WARMEST_KELVIN) / (COOLEST_KELVIN - WARMEST_KELVIN);
+  return `hsl(35, 100%, ${72 + 25 * coolness}%)`;
+}
+
 /** The "#rrggbb" that the browser and its color picker use. */
 export function toHex({ hue, saturation, brightness }) {
   const channel = (offset) => {
@@ -25,4 +39,14 @@ export function fromHex(hex) {
     saturation: highest === 0 ? 0 : Math.round((100 * range) / highest),
     brightness: Math.max(1, Math.round(100 * highest)),
   };
+}
+
+/** The colors a scene shows, as a stripe. A still scene shows the colors its lights had. */
+export function sceneStripe({ colors, savedLights }) {
+  const shown = colors || Object.values(savedLights)
+    .filter((light) => light.on)
+    .map(({ hue, saturation, brightness }) => ({ hue: hue ?? 35, saturation: hue === null ? 25 : saturation, brightness: brightness ?? 100 }));
+  if (shown.length === 0) return '#3a3a4a';
+  const stops = (colors ? [...shown, shown[0]] : [...shown, shown[shown.length - 1]]).map(toHex);
+  return `linear-gradient(to right, ${stops.join(', ')})`;
 }

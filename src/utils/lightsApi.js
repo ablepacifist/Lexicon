@@ -6,6 +6,8 @@ import { authFetch } from './session';
 const RECONNECT_MS = 5000;
 
 export const PERMISSION_MANAGE_LIGHTS = 'MANAGE_LIGHTS';
+/** The group that is every light. */
+export const ALL_LIGHTS = 'all';
 
 const lightsUrl = (path) => `${getApiUrls().lexiconApiUrl}/api/lights${path}`;
 

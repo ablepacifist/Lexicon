@@ -1,47 +1,33 @@
-import React, { useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import Dialog from '../components/Dialog';
-import LightShows from '../components/LightShows';
-import LightSlider from '../components/LightSlider';
+import LightList from '../components/LightList';
+import LightNow from '../components/LightNow';
+import LightScenes from '../components/LightScenes';
+import LightSync from '../components/LightSync';
 import { useConfirm } from '../components/ConfirmDialog';
 import { Toast, useToast } from '../components/Toast';
 import { UserContext } from '../context/UserContext';
 import { hasPermission } from '../utils/sessionUser';
 import {
-  allowPairing, applyScene, deleteScene, getLights, PERMISSION_MANAGE_LIGHTS, removeLight, saveScene, setGroup, setLight,
-  startShow, stopShow, updateLight, watchLights,
+  ALL_LIGHTS, allowPairing, applyScene, deleteScene, getLights, PERMISSION_MANAGE_LIGHTS, removeLight, saveScene, setGroup,
+  setLight, startShow, stopShow, updateLight, watchLights,
 } from '../utils/lightsApi';
+import { thisBrowserId, thisBrowserName } from '../utils/thisBrowser';
 import './PageStyles.css';
 import './Lights.css';
 
-const ALL_LIGHTS = 'all';
 /** How long after a change the page asks what the lights really did. */
 const CHECK_AFTER_CHANGE_MS = 3000;
-const WARMEST_KELVIN = 2500;
-const COOLEST_KELVIN = 6500;
 
-const COLOR_CHOICES = [
-  { name: 'Red', hue: 0 },
-  { name: 'Orange', hue: 25 },
-  { name: 'Yellow', hue: 55 },
-  { name: 'Green', hue: 120 },
-  { name: 'Cyan', hue: 180 },
-  { name: 'Blue', hue: 230 },
-  { name: 'Purple', hue: 275 },
-  { name: 'Pink', hue: 320 },
-];
+const TABS = [['lights', 'Lights'], ['scenes', 'Scenes'], ['sync', 'Sync']];
 
-const isOn = (light) => light.reachable && light.state.on === true;
-
-const cssColor = (hue, saturation) => `hsl(${hue}, 100%, ${100 - saturation / 2}%)`;
-
-function shownColor(light) {
-  const { hue, saturation, colorTemperatureKelvin } = light.state;
-  if (!isOn(light)) return '#3a3a4a';
-  if (hue !== null) return cssColor(hue, saturation);
-  const coolness = ((colorTemperatureKelvin || WARMEST_KELVIN) - WARMEST_KELVIN) / (COOLEST_KELVIN - WARMEST_KELVIN);
-  return `hsl(35, 100%, ${72 + 25 * coolness}%)`;
+/** What the lights can sync to, this browser first. The server only knows this browser once it has played something. */
+function withThisBrowser(syncDevices) {
+  const id = thisBrowserId();
+  const known = syncDevices.find((device) => device.id === id) || { id, mode: 'PLAYBACK', available: true, playing: null };
+  return [{ ...known, name: 'This website' }, ...syncDevices.filter((device) => device.id !== id)];
 }
 
 /** The light as it will be once it has made the change, so the page doesn't wait for the bulb to answer. */
@@ -57,146 +43,6 @@ function withChange(light, change) {
     Object.assign(state, { hue: null, saturation: null, colorTemperatureKelvin: change.colorTemperatureKelvin });
   }
   return { ...light, state };
-}
-
-/** Brightness, and color where a light can show it. `state` is what the sliders start from. */
-function LightControls({ state, supportsColor, supportsColorTemperature, disabled, onChange }) {
-  const hue = state.hue ?? 0;
-  const saturation = state.saturation ?? 100;
-  return (
-    <div className="light-controls">
-      <LightSlider
-        label="Brightness"
-        value={state.brightness ?? 100}
-        minimum={1}
-        maximum={100}
-        format={(value) => `${value}%`}
-        disabled={disabled}
-        onChange={(brightness) => onChange({ brightness })}
-      />
-      {supportsColorTemperature && (
-        <LightSlider
-          label="White"
-          className="light-slider__temperature"
-          value={state.colorTemperatureKelvin ?? WARMEST_KELVIN}
-          minimum={WARMEST_KELVIN}
-          maximum={COOLEST_KELVIN}
-          step={100}
-          format={(value) => `${value} K`}
-          disabled={disabled}
-          onChange={(colorTemperatureKelvin) => onChange({ colorTemperatureKelvin })}
-        />
-      )}
-      {supportsColor && (
-        <>
-          <LightSlider
-            label="Color"
-            className="light-slider__hue"
-            value={hue}
-            minimum={0}
-            maximum={360}
-            format={(value) => `${value}°`}
-            disabled={disabled}
-            onChange={(newHue) => onChange({ hue: newHue, saturation })}
-          />
-          <LightSlider
-            label="Color strength"
-            value={saturation}
-            minimum={0}
-            maximum={100}
-            format={(value) => `${value}%`}
-            disabled={disabled}
-            onChange={(newSaturation) => onChange({ hue, saturation: newSaturation })}
-          />
-          <div className="light-swatches" role="group" aria-label="Colors">
-            {COLOR_CHOICES.map((choice) => (
-              <button
-                key={choice.name}
-                type="button"
-                className="light-swatch"
-                style={{ background: cssColor(choice.hue, 100) }}
-                aria-label={choice.name}
-                title={choice.name}
-                disabled={disabled}
-                onClick={() => onChange({ hue: choice.hue, saturation: 100 })}
-              />
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-function LightCard({ light, onChange, onEdit }) {
-  const { state, reachable } = light;
-  const level = state.brightness ? `On, ${state.brightness}%` : 'On';
-  return (
-    <li className="light-card" data-testid={`light-${light.id}`}>
-      <div className="light-card__top">
-        <span className="light-card__dot" style={{ background: shownColor(light) }} aria-hidden="true" />
-        <div className="light-card__name">
-          <h3>{light.name}</h3>
-          <p className="lights-muted">{!reachable ? 'Not reachable' : state.on ? level : 'Off'}</p>
-          {!light.supportsColor && <p className="lights-muted">White bulb: this model can't show colors.</p>}
-        </div>
-        <button
-          type="button"
-          role="switch"
-          className="light-switch"
-          aria-checked={isOn(light)}
-          aria-label={light.name}
-          disabled={!reachable}
-          onClick={() => onChange({ on: !state.on })}
-        />
-      </div>
-      <LightControls
-        state={state}
-        supportsColor={light.supportsColor}
-        supportsColorTemperature={light.supportsColorTemperature}
-        disabled={!reachable}
-        // A light that is off would keep a new color to itself
-        onChange={(change) => onChange('on' in change ? change : { ...change, on: true })}
-      />
-      <button type="button" className="lx-btn lx-btn--secondary" onClick={onEdit} aria-label={`Edit ${light.name}`}>
-        Edit
-      </button>
-    </li>
-  );
-}
-
-/** One set of controls for several lights. It starts from the first light that is on. */
-function GroupControls({ title, lights, onChange }) {
-  const titleId = useId();
-  const reachable = lights.filter((light) => light.reachable);
-  const colorLights = reachable.filter((light) => light.supportsColor);
-  const example = (candidates) => (candidates.find(isOn) || candidates[0])?.state;
-  const { brightness } = example(reachable) || {};
-  const { hue, saturation, colorTemperatureKelvin } = example(colorLights) || {};
-  const someCannotShowColor = colorLights.length > 0 && colorLights.length < lights.length;
-  return (
-    <section className="lights-panel" aria-labelledby={titleId}>
-      <div className="lights-panel__top">
-        <h2 id={titleId}>{title}</h2>
-        <button type="button" className="lx-btn lx-btn--primary" disabled={!reachable.length} onClick={() => onChange({ on: true })}>
-          On
-        </button>
-        <button type="button" className="lx-btn lx-btn--secondary" disabled={!reachable.length} onClick={() => onChange({ on: false })}>
-          Off
-        </button>
-      </div>
-      <LightControls
-        state={{ brightness, hue, saturation, colorTemperatureKelvin }}
-        supportsColor={colorLights.length > 0}
-        supportsColorTemperature={reachable.some((light) => light.supportsColorTemperature)}
-        disabled={!reachable.length}
-        onChange={onChange}
-      />
-      {someCannotShowColor && (
-        <p className="lights-muted">Color changes only {colorLights.map((light) => light.name).join(', ')}.</p>
-      )}
-    </section>
-  );
 }
 
 function EditLightDialog({ light, groups, onSave, onRemove, onClose }) {
@@ -251,6 +97,8 @@ function EditLightDialog({ light, groups, onSave, onRemove, onClose }) {
 function LightsPanel() {
   const [home, setHome] = useState(null); // what getLights answers
   const [loadError, setLoadError] = useState(null);
+  const [tab, setTab] = useState('lights');
+  const [chosenGroup, setChosenGroup] = useState(ALL_LIGHTS);
   const [editing, setEditing] = useState(null);
   const [pairingMessage, setPairingMessage] = useState(null);
   const checkTimer = useRef(null);
@@ -299,10 +147,7 @@ function LightsPanel() {
     }
   };
 
-  const changeLight = (light) => (lightChange) =>
-    change([light], (body) => setLight(light.id, body), lightChange);
-  const changeGroup = (groupName, lights) => (lightChange) =>
-    change(lights, (body) => setGroup(groupName, body), lightChange);
+  const changeLight = (light, lightChange) => change([light], (body) => setLight(light.id, body), lightChange);
 
   const save = async (details) => {
     await updateLight(editing.id, details);
@@ -340,20 +185,15 @@ function LightsPanel() {
     }
     load();
   };
-  const showActions = {
-    start: (settings) => send(() => startShow(settings)),
-    stop: () => send(stopShow),
-    apply: (scene) => send(() => applyScene(scene.id)),
-    save: async (sceneId, details) => {
-      await saveScene(sceneId, details);
-      load();
-    },
-    remove: async (scene) => {
-      const confirmed = await confirm({
-        title: `Delete ${scene.name}?`, message: 'The scene is gone for good.', confirmLabel: 'Delete', danger: true,
-      });
-      if (confirmed) await send(() => deleteScene(scene.id));
-    },
+  const saveSceneDetails = async (sceneId, details) => {
+    await saveScene(sceneId, details);
+    load();
+  };
+  const removeScene = async (scene) => {
+    const confirmed = await confirm({
+      title: `Delete ${scene.name}?`, message: 'The scene is gone for good.', confirmLabel: 'Delete', danger: true,
+    });
+    if (confirmed) await send(() => deleteScene(scene.id));
   };
 
   const addLight = async () => {
@@ -380,49 +220,74 @@ function LightsPanel() {
     );
   }
 
-  const { hubConnected, lights, groups } = home;
-  const cards = (shown) => (
-    <ul className="light-cards">
-      {shown.map((light) => (
-        <LightCard key={light.id} light={light} onChange={changeLight(light)} onEdit={() => setEditing(light)} />
-      ))}
-    </ul>
-  );
-  const ungrouped = lights.filter((light) => !light.groupName);
+  const { hubConnected, lights, groups, scenes, show: running } = home;
+  const groupName = groups.includes(chosenGroup) ? chosenGroup : ALL_LIGHTS;
+  const shown = groupName === ALL_LIGHTS ? lights : lights.filter((light) => light.groupName === groupName);
+  const devices = withThisBrowser(home.syncDevices);
+  const showProps = {
+    show: running,
+    groupName,
+    usable: shown.some((light) => light.reachable),
+    onChangeShow: (showChange) => send(() => startShow({ ...running, ...showChange })),
+    onStop: () => send(stopShow),
+  };
+  const startScene = (scene) => send(() => (scene.colors
+    ? startShow({ mode: 'SCENE', sceneId: scene.id, groupName })
+    : applyScene(scene.id)));
+  const sync = ({ id, mode }) => send(() => startShow({
+    mode, groupName, deviceId: id, deviceName: id === thisBrowserId() ? thisBrowserName() : undefined,
+  }));
 
   return (
     <>
-      <header className="lights-header">
-        <h1>Lights</h1>
-        <button type="button" className="lx-btn lx-btn--secondary" onClick={addLight} disabled={!hubConnected}>Add a light</button>
-      </header>
+      <h1>Lights</h1>
       {!hubConnected && (
         <div className="lx-alert lx-alert--error" role="alert">
           The light hub on the Pi is not connected, so the lights can't be changed right now.
         </div>
       )}
       {pairingMessage && <div className="lx-alert lx-alert--success" role="status">{pairingMessage}</div>}
+      {running && (
+        <LightNow show={running} scenes={scenes} devices={devices} onChange={showProps.onChangeShow} onStop={showProps.onStop} />
+      )}
+
+      {lights.length > 0 && (
+        <div className="light-tabs" role="tablist" aria-label="Lights">
+          {TABS.map(([id, name]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{name}</button>
+          ))}
+        </div>
+      )}
+      {groups.length > 0 && (
+        <div className="light-choices" role="group" aria-label="Which lights">
+          {[ALL_LIGHTS, ...groups].map((group) => (
+            <button key={group} type="button" className="light-choice" aria-pressed={group === groupName} onClick={() => setChosenGroup(group)}>
+              {group === ALL_LIGHTS ? 'All lights' : group}
+            </button>
+          ))}
+        </div>
+      )}
 
       {lights.length === 0 && <p className="lights-muted">No lights yet. Choose "Add a light", then switch the bulb on.</p>}
-      {lights.length > 0 && <LightShows home={home} actions={showActions} />}
-      {lights.length > 1 && (
-        <GroupControls title="All lights" lights={lights} onChange={changeGroup(ALL_LIGHTS, lights)} />
-      )}
-      {groups.map((group) => {
-        const members = lights.filter((light) => light.groupName === group);
-        return (
-          <React.Fragment key={group}>
-            <GroupControls title={group} lights={members} onChange={changeGroup(group, members)} />
-            {cards(members)}
-          </React.Fragment>
-        );
-      })}
-      {ungrouped.length > 0 && (
+      {(tab === 'lights' || lights.length === 0) && (
         <>
-          <h2 className="lights-subhead">{groups.length ? 'Not in a group' : 'Each light'}</h2>
-          {cards(ungrouped)}
+          <LightList
+            title={groupName === ALL_LIGHTS ? 'All lights' : groupName}
+            lights={shown}
+            showRuns={Boolean(running) && [ALL_LIGHTS, groupName].includes(running.groupName)}
+            onChangeAll={(lightChange) => change(shown, (body) => setGroup(groupName, body), lightChange)}
+            onChangeLight={changeLight}
+            onEdit={setEditing}
+          />
+          <div className="lights-actions">
+            <button type="button" className="lx-btn lx-btn--secondary" onClick={addLight} disabled={!hubConnected}>Add a light</button>
+          </div>
         </>
       )}
+      {lights.length > 0 && tab === 'scenes' && (
+        <LightScenes {...showProps} scenes={scenes} onStart={startScene} onSave={saveSceneDetails} onDelete={removeScene} />
+      )}
+      {lights.length > 0 && tab === 'sync' && <LightSync {...showProps} devices={devices} onSync={sync} />}
 
       {editing && (
         <EditLightDialog light={editing} groups={groups} onSave={save} onRemove={remove} onClose={() => setEditing(null)} />
